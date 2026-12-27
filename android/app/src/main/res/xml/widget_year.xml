@@ -1,5 +1,5 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp" android:minHeight="110dp" android:targetCellWidth="4" android:targetCellHeight="2"
     android:minResizeWidth="180dp" android:minResizeHeight="90dp" android:resizeMode="horizontal|vertical"
-    android:updatePeriodMillis="1800000" android:initialLayout="@layout/w_year" android:previewLayout="@layout/w_year"
+    android:updatePeriodMillis="1800000" android:initialLayout="@layout/w_year" android:previewImage="@drawable/preview_year"
     android:description="@string/w_year_info" android:widgetCategory="home_screen" />

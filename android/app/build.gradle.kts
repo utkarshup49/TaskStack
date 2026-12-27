@@ -63,5 +63,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.browser:browser:1.9.0")                      // Google sign-in through the phone's browser
     implementation("com.google.android.gms:play-services-auth:21.4.0")    // silent Google sign-in (after the one-time setup)
+    implementation("androidx.health.connect:connect-client:1.1.0")         // sleep and workouts from a watch
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")
 }

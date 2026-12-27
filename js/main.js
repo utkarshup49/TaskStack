@@ -412,6 +412,7 @@ function doShortcut(what, extra) {
   else if (what === 'focus') { showView('focus'); if (!state.timer.running) { if (state.timer.mode !== 'focus') setMode('focus'); startPause(); } }
   else if (what === 'timer') showView('focus');
   else if (what === 'tasks') showView('tasks');
+  else if (what === 'paint') { showView('colortracker'); setCtPage('paint'); }
   else if (what === 'phone') { showView('colortracker'); if (IN_APP) setCtPage('phone'); }
   else if (what === 'task') { if (findTask(extra)) { showView('tasks'); openTask(extra); } }
   else if (what === 'plan') { if (actions.planday) actions.planday(); }

@@ -36,6 +36,7 @@ function appPush() {
   appSend('reminders', appReminders());
   appSend('widget', appWidgetData());
   appSend('timer', appTimerData());
+  if (appHas('now')) appSend('now', appNowData());
 }
 function appSend(name, data) {
   const text = JSON.stringify(data);
@@ -78,6 +79,18 @@ function appWidgetData() {
   tasks.forEach(function (t) { delete t.sort; });
   return { days: days, acts: liveDayActs().slice(0, 10).map(function (a) { return { id: a.id, i: a.icon, n: a.name }; }), tasks: tasks };
 }
+// The Now widget: up to 12 activities (the ones you use most, in your own order) and what's running.
+function appNowData() {
+  const live = state.ui.ctLive;
+  let cats = liveCats().filter(function (c) { return !c.oneoff; });
+  if (cats.length > 12) {
+    const from = now() - 30 * DAY, used = {};
+    liveRanges().forEach(function (r) { if (r.start > from) used[r.cat] = (used[r.cat] || 0) + r.end - r.start; });
+    const top = cats.slice().sort(function (a, b) { return (used[b.id] || 0) - (used[a.id] || 0); }).slice(0, 12);
+    cats = cats.filter(function (c) { return top.indexOf(c) !== -1 || (live && live.cat === c.id); });
+  }
+  return { cat: live && findCat(live.cat) ? live.cat : '', start: live ? live.start : 0, cats: cats.map(function (c) { return { id: c.id, n: c.name, c: c.color }; }) };
+}
 function appTimerData() {
   const tm = state.timer;
   const focus = tm.mode === 'focus';
@@ -107,6 +120,8 @@ function appQueue() {
         t.reminders.push({ id: uid(), type: 'abs', at: a.until, snooze: true });
         t.updatedAt = now();
       }
+    } else if (a.type === 'live') {
+      if (a.cat && findCat(a.cat)) startLive(a.cat, a.when, true); else stopLive(true, a.when);
     } else if (a.type === 'mood') {
       setDay(a.day, { mood: a.m || null });
     } else if (a.type === 'act') {
@@ -236,8 +251,9 @@ function appSetupHTML() {
     appRowHTML(sync.signedIn, 'Google sign-in', sync.signedIn ? 'Signed in' + (sync.email ? ' as ' + esc(sync.email) : '') : 'Brings in everything from the website and keeps both the same.', sync.signedIn ? '' : btn('syncsignin', 'Sign in', true)) +
     appRowHTML(appInfo.notify, 'Notifications', appInfo.notify ? 'Reminders ring even when the app is closed.' : 'So reminders ring even when the app is closed.', appInfo.notify ? btn('ptestnote', 'Test') : btn('appnotify', 'Allow', true)) +
     appRowHTML(appInfo.usage, 'Phone tracking', appInfo.usage ? 'On. See ColorTracker → Phone.' : 'See which app you opened, exactly when and for how long. Stays on this phone.', appInfo.usage ? btn('phopen', 'Open') : btn('phallow', 'Turn on', true)) +
+    (appHas('health') && appInfo.health !== 'no' ? appRowHTML(state.ui.hcOn, 'Watch: sleep and workouts', state.ui.hcOn ? 'Fill in ColorTracker by themselves. Steps show in Days.' : 'From Samsung Health, into ColorTracker by itself. In Samsung Health, first turn on Settings → Health Connect.', state.ui.hcOn ? '' : btn('hcconnect', 'Connect', true)) : '') +
     '</div><p class="label">Home-screen widgets</p>' + (appInfo.pin
-      ? '<div class="aps-w">' + btn('appwidget" data-w="day', '😄 Two-tap day') + btn('appwidget" data-w="tasks', '✓ Today\'s tasks') + btn('appwidget" data-w="year', '🟩 Year of days') + '</div>'
+      ? '<div class="aps-w">' + (appHas('now') ? btn('appwidget" data-w="now', '⏱ Now') : '') + btn('appwidget" data-w="day', '😄 Two-tap day') + btn('appwidget" data-w="tasks', '✓ Today\'s tasks') + btn('appwidget" data-w="year', '🟩 Year of days') + '</div>'
       : '<p class="small">Hold an empty spot on your home screen → Widgets → TaskStack.</p>') +
     '<p class="small">App ' + esc(appInfo.app) + ' · pages v' + esc(appInfo.web) + '. New features arrive by themselves when you\'re online.</p>' +
     '<div class="row"><button class="btn" data-action="close">Close</button></div>';
@@ -254,7 +270,8 @@ window.appEvent = function (name, data) {
   if (name === 'launch') appLaunches();
   else if (name === 'actions') appQueue();
   else if (name === 'speech') appSpeechEvent(JSON.parse(data));
-  else if (name === 'phone') { readAppInfo(); phoneNews(); }
+  else if (name === 'phone') { readAppInfo(); phoneNews(); healthAsk(); }
+  else if (name === 'health') healthNews(JSON.parse(data));
   else if (name === 'info') {
     readAppInfo();
     refreshAppSetup();
@@ -266,6 +283,11 @@ function startApp() {                      // last line of main.js
   if (!IN_APP) return;
   document.documentElement.classList.add('in-app');
   appReady = true;
+  document.querySelector('#syncPrompt span').textContent = 'Sign in to bring in everything from the website and keep both the same.';
+  if (!CSS.supports('color', 'color-mix(in srgb, red, blue)')) {
+    $('storeNote').textContent = 'Your phone\'s web engine is old, so some things look wrong here. Update "Android System WebView" (or Chrome) in the Play Store.';
+    $('storeNote').hidden = false;
+  }
   appQueue();
   appPush();
   appColours();
