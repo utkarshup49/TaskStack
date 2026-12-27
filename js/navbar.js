@@ -7,8 +7,8 @@
    Device-only: ui.tabBar (ordered view ids), ui.moreBtn. Off = settings.hiddenTabs (syncs).
    ========================================================= */
 
-const NAV_VIEWS = [['tasks', 'Tasks'], ['calendar', 'Calendar'], ['matrix', 'Matrix'], ['focus', 'Focus'], ['habits', 'Habits'], ['colortracker', 'Tracker'], ['notes', 'Notes']];
-const TAB_DEFAULT = ['tasks', 'calendar', 'habits', 'colortracker'];
+const NAV_VIEWS = [['tasks', 'Tasks'], ['calendar', 'Calendar'], ['matrix', 'Matrix'], ['focus', 'Focus'], ['habits', 'Habits'], ['colortracker', 'Tracker'], ['notes', 'Notes'], ['days', 'Days']];
+const TAB_DEFAULT = ['tasks', 'calendar', 'habits', 'colortracker', 'days'];
 const TAB_MAX = 6;
 const TAB_MIN = 2;
 
@@ -39,6 +39,14 @@ function applyTabBar() {
   more.querySelector('span').textContent = inMore ? navName(view) : 'More';
 }
 window.addEventListener('resize', function () { applyTabBar(); });
+// v0.21 added Days. If you had already arranged your own bar, put Days in it once (when there's room);
+// after that it's yours to move.
+function addDaysToBar() {
+  if (state.ui.daysInBar) return;
+  state.ui.daysInBar = true;
+  const saved = state.ui.tabBar;
+  if (Array.isArray(saved) && saved.indexOf('days') === -1 && saved.length < TAB_MAX) saved.push('days');
+}
 
 function tabIcon(v) { const b = document.querySelector('.tabs .tab[data-view="' + v + '"] svg'); return b ? b.outerHTML : ''; }
 function moreHTML() {

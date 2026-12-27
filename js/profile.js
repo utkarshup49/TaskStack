@@ -46,7 +46,7 @@ const WHATS_NEW = [
   'Calendar: search (F), jump to any date (tap the title), pinch or + / − to zoom, week numbers, Sunday start, hours shown, filter by box or tag.',
   'Phone: hold a task in the day sheet, then tap another day to move it.'
 ];
-const SECTION_NAMES = [['calendar', 'Calendar'], ['matrix', 'Matrix'], ['focus', 'Focus'], ['habits', 'Habits'], ['colortracker', 'ColorTracker'], ['notes', 'Notes']];
+const SECTION_NAMES = [['calendar', 'Calendar'], ['matrix', 'Matrix'], ['focus', 'Focus'], ['habits', 'Habits'], ['colortracker', 'ColorTracker'], ['notes', 'Notes'], ['days', 'Days']];
 
 // ---------- who you are ----------
 function profileName() {

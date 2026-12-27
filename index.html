@@ -194,6 +194,11 @@
     <div class="notes-wrap" id="notesWrap"></div>
   </section>
 
+  <!-- DAYS: two-tap day, year grid, memories, library -->
+  <section id="view-days" class="view" hidden>
+    <div class="days-wrap" id="daysWrap"></div>
+  </section>
+
   <section id="view-habits" class="view" hidden>
     <div class="habits-wrap">
       <form id="habitForm" class="add" autocomplete="off">
@@ -310,6 +315,10 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16h5"/></svg>
     <span>Notes</span>
   </button>
+  <button class="tab" data-action="tab" data-view="days">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.2 14.2a4.6 4.6 0 0 0 7.6 0"/><path d="M9 9.6v.01M15 9.6v.01" stroke-width="2.6"/></svg>
+    <span>Days</span>
+  </button>
   <button class="tab more-tab" id="moreTab" data-action="moremenu" aria-label="More sections" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5.5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor"/></svg>
     <span>More</span>
@@ -353,6 +362,7 @@
 <script src="js/ctexport.js"></script>
 <script src="js/notes.js"></script>
 <script src="js/plan.js"></script>
+<script src="js/days.js"></script>
 <script src="js/profile.js"></script>
 <script src="js/telegram.js"></script>
 <script src="js/navbar.js"></script>

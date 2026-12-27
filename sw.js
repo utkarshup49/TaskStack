@@ -1,6 +1,6 @@
 // Service worker: lets TaskStack open without internet.
 // When you change any file, bump CACHE_NAME (v1 -> v2) so phones pick up the new version.
-const CACHE_NAME = 'taskstack-v34';
+const CACHE_NAME = 'taskstack-v35';
 const FILES = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const FILES = [
   './js/ctview.js', './js/ctcharts.js',
   './js/ctlog.js', './js/ctexport.js',
   './js/notes.js', './js/plan.js',
+  './js/days.js',
   './js/profile.js', './js/telegram.js', './js/navbar.js',
   './js/sync.js',
   './js/main.js',

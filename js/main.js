@@ -4,7 +4,7 @@
    starting the app.
    ========================================================= */
 
-const VIEWS = ['tasks', 'calendar', 'matrix', 'focus', 'habits', 'colortracker', 'notes'];
+const VIEWS = ['tasks', 'calendar', 'matrix', 'focus', 'habits', 'colortracker', 'notes', 'days'];
 let view = 'tasks';
 
 function renderAll() {
@@ -21,6 +21,7 @@ function renderAll() {
   renderHabits();
   renderColor();
   renderNotes();
+  renderDays();
 }
 
 // The theme on screen right now ('system' follows the phone / computer).
@@ -72,6 +73,7 @@ function showView(v) {
   if (v === 'focus') renderFocus();
   if (v === 'colortracker') renderColor();
   if (v === 'notes') renderNotes();
+  if (v === 'days') renderDays(true);
   if (typeof applyTabBar === 'function') applyTabBar();
   applyTheme();
 }
@@ -229,12 +231,15 @@ function paletteItems(q) {
     const p = parseQuickAdd(q.trim());
     items.push({ label: 'Add task: ' + (p.title || q.trim()), hint: quickAddChips(p).join(' · ') || 'Today', run: function () { showView('tasks'); $('taskInput').value = q.trim(); addFromList(); } });
   }
-  [['Tasks', 'tasks'], ['Calendar', 'calendar'], ['Matrix', 'matrix'], ['Focus', 'focus'], ['Habits', 'habits'], ['ColorTracker', 'colortracker']].forEach(function (n) {
+  [['Tasks', 'tasks'], ['Calendar', 'calendar'], ['Matrix', 'matrix'], ['Focus', 'focus'], ['Habits', 'habits'], ['ColorTracker', 'colortracker'], ['Notes', 'notes'], ['Days', 'days']].forEach(function (n) {
     if (match('go to ' + n[0])) items.push({ label: 'Go to ' + n[0], hint: 'Section', run: function () { showView(n[1]); } });
   });
   const cmds = [
     { label: state.timer.running ? 'Pause timer' : 'Start a focus session', hint: 'Focus', run: function () { showView('focus'); if (!state.timer.running && state.timer.mode !== 'focus') setMode('focus'); startPause(); } },
     { label: 'Paint in ColorTracker', hint: 'Pen on', run: function () { showView('colortracker'); ctSel = null; ctMode = 'paint'; renderColor(); } },
+    { label: 'Rate today', hint: 'Two taps', run: function () { dySel = null; dyPage = 'home'; showView('days'); } },
+    { label: 'Year of days', hint: 'Mood grid', run: function () { dyPage = 'year'; showView('days'); } },
+    { label: 'Library', hint: 'Movies, shows, books, games', run: function () { dyPage = 'library'; showView('days'); } },
     { label: 'Plan my day', hint: 'Top 3, estimates', run: function () { showView('tasks'); actions.planday(); } },
     { label: 'Wrap up the day', hint: 'Evening', run: function () { showView('tasks'); actions.wrapday(); } },
     { label: 'Weekly review', hint: 'Sunday', run: function () { showView('tasks'); actions.weekreview(); } },
@@ -384,6 +389,7 @@ document.addEventListener('pointerdown', function unlock() { audio(); document.r
 $('today').textContent = new Date().toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 if (!storageOk) $('storeNote').hidden = false;
 if (state.timer.running && timeLeft() <= 0) finishTimer(false);   // a session ended while the app was closed
+addDaysToBar();
 runStacks();                                                         // stacking repeats: add copies whose day has come
 renderAll();
 view = '';
@@ -400,6 +406,7 @@ setupVoiceAdd();
   if (!what) return;
   try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
   if (what === 'add') { showView('tasks'); setTimeout(function () { $('taskInput').focus(); }, 200); }
+  else if (what === 'day') { dySel = null; dyPage = 'home'; showView('days'); }
   else if (what === 'log') { showView('colortracker'); setTimeout(function () { actions.ctgaps(); }, 300); }
   else if (what === 'focus') { showView('focus'); if (!state.timer.running) { if (state.timer.mode !== 'focus') setMode('focus'); startPause(); } }
 })();
