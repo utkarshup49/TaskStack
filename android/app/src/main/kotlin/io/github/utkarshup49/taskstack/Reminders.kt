@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -27,6 +28,7 @@ object Reminders {
     private const val TIMER = "timer"
     private const val RUNNING = "running"
     private const val NOW = "now"
+    private const val ASK = "ask"
 
     // ---------- alarms ----------
     fun save(c: Context, json: String) {
@@ -73,6 +75,7 @@ object Reminders {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(REMIND, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
         nm.createNotificationChannel(NotificationChannel(TIMER, "Focus timer: time's up", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
+        nm.createNotificationChannel(NotificationChannel(ASK, "How was today?", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) })
         nm.createNotificationChannel(NotificationChannel(NOW, "What you're doing now", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(RUNNING, "Focus timer: running", NotificationManager.IMPORTANCE_LOW))
     }
@@ -107,6 +110,41 @@ object Reminders {
     fun note(c: Context, title: String, body: String, tag: String) =
         post(c, tag, Notification.Builder(c, REMIND).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.tasks))
             .setContentTitle(title).setContentText(body).setAutoCancel(true).setContentIntent(openApp(c, "open")).build())
+
+    // ---------- "How was today?" ----------
+    /** Minutes after midnight, or -1 for off. */
+    fun askAt(c: Context, minutes: Int) {
+        Store.prefs(c).edit().putInt("askAt", minutes).commit()
+        planAsk(c)
+    }
+    fun planAsk(c: Context) {
+        val m = Store.prefs(c).getInt("askAt", -1)
+        val am = c.getSystemService(AlarmManager::class.java)
+        if (m < 0) { am.cancel(alarm(c, ASK)); cancel(c, ASK); return }
+        var at = Store.midnight() + m * 60000L
+        if (at <= System.currentTimeMillis()) at = Store.midnight(addDays = 1) + m * 60000L
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(c, ASK))
+    }
+    /** Five faces right in the notification: one tap and the day is rated, without opening anything. Silent, and only if not rated yet. */
+    fun ask(c: Context) {
+        planAsk(c)
+        val day = Store.dayKey()
+        if ((Store.obj(c, "widget").optJSONObject("days")?.optJSONObject(day)?.optInt("m") ?: 0) > 0 || MainActivity.visible) return
+        fun faces(layout: Int) = RemoteViews(c.packageName, layout).apply {
+            intArrayOf(R.id.m1, R.id.m2, R.id.m3, R.id.m4, R.id.m5).forEachIndexed { i, view -> setOnClickPendingIntent(view, DayWidget.rate(c, day, i + 1)) }
+        }
+        post(c, ASK, Notification.Builder(c, ASK).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.days)).setContentTitle("How was today?")
+            .setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(faces(R.layout.n_ask_small)).setCustomBigContentView(faces(R.layout.n_ask))
+            .setContentIntent(openApp(c, "day")).setAutoCancel(true).setTimeoutAfter(5 * 3600000L).build())
+    }
+    /** After the tap: say it's saved, and leave a way to add more. It goes away by itself. */
+    fun asked(c: Context, mood: Int) {
+        val shown = c.getSystemService(NotificationManager::class.java).activeNotifications.any { it.tag == ASK }
+        if (!shown) return
+        post(c, ASK, Notification.Builder(c, ASK).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.days))
+            .setContentTitle(listOf("Awful", "Bad", "Okay", "Good", "Great")[mood - 1] + ", saved").setContentText("Tap to add what you did").setOnlyAlertOnce(true)
+            .setContentIntent(openApp(c, "day")).setAutoCancel(true).setTimeoutAfter(20000).build())
+    }
 
     /** "Work / Study, 0:42 and counting" with a Stop button (Now.kt). */
     fun now(c: Context, name: String, colour: Int, start: Long, stop: PendingIntent) =
@@ -178,6 +216,7 @@ class AlarmReceiver : BroadcastReceiver() {
         when (val a = i.action) {
             "remind" -> Reminders.fire(c)
             "timer" -> Reminders.timerDone(c)
+            "ask" -> Reminders.ask(c)
             "midnight" -> { Reminders.schedule(c); Widgets.refresh(c) }
             "done", "snooze10", "snooze60" -> Reminders.pressed(c, a, JSONObject(i.getStringExtra("r") ?: "{}"))
         }
@@ -191,6 +230,7 @@ class BootReceiver : BroadcastReceiver() {
         Reminders.fire(c)                 // shows what was missed while the phone was off
         val t = Store.prefs(c).getString("timer", null)
         if (t != null) Reminders.timer(c, t)
+        Reminders.planAsk(c)
         Now.show(c)
         UsageJob.plan(c)
         Widgets.refresh(c)
