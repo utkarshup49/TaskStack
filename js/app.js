@@ -193,7 +193,7 @@ function appGoogleReply(query, native) {
     return;
   }
   if (!appAsked().some(function (x) { return x.n === id; })) {
-    if (sync.answered !== id) toast('That sign-in was too old or not started here. Tap Sign in again.');      // the same answer twice: fine
+    if (sync.answered !== id) appUnknownAnswer(p);        // (the same answer twice: fine, ignore it)
     return;
   }
   sync.asked = appAsked().filter(function (x) { return x.n !== id; });
@@ -201,6 +201,32 @@ function appGoogleReply(query, native) {
   appAnswers++;
   appAnswered(p, true);                         // checked just above
 }
+// An answer we don't remember asking for. Usually ours (Android closed the app meanwhile), but a link in another app
+// could also try to slip in ITS account, and your data would go there. So: show whose account it is, and you decide.
+let appWaiting = null;
+async function appUnknownAnswer(p) {
+  const token = p.get('access_token');
+  if (!token) return;                                      // just an error for an old request
+  let email = '';
+  try {
+    const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + token } });
+    if (r.ok) email = (await r.json()).email || '';
+  } catch (e) {}
+  if (!email) { toast('Google\'s answer couldn\'t be checked. Tap Sign in again.'); return; }
+  if (sync.signedIn && sync.email === email && tokenOk()) return;
+  appWaiting = p;
+  openSheet({ type: 'appwho' }, '<h3>Sign in as this account?</h3><p><b>' + esc(email) + '</b></p><p class="small">Your tasks and everything else will sync with this account\'s Google Drive. Continue only if it\'s yours.</p>' +
+    '<div class="row"><button class="btn primary" data-action="appwhoyes">Yes, that\'s me</button><button class="btn" data-action="close">No</button></div>');
+}
+actions.appwhoyes = function () {
+  const p = appWaiting;
+  appWaiting = null;
+  closeSheet();
+  if (!p) return;
+  sync.answered = p.get('state');
+  appAnswers++;
+  appAnswered(p, true);
+};
 function appAnswered(p, checked) {
   if (!takeGoogleReply(p, checked)) return;
   showSyncNotice();
