@@ -57,13 +57,13 @@ class WebFiles(private val c: Context) {
     fun waiting() = prefs.getInt("webNew", 0) > version
 
     /** Look for a newer version on the website. Runs on a background thread. Returns true if one is ready. */
-    fun update(): Boolean {
+    @Synchronized fun update(): Boolean {
         if (System.currentTimeMillis() - prefs.getLong("webChecked", 0) < 20 * 60000L) return waiting()
         try {
             val sw = String(get(Store.HOME + "sw.js"))
             val n = versionOf(sw)
-            prefs.edit().putLong("webChecked", System.currentTimeMillis()).apply()
-            if (n <= version || n == prefs.getInt("webBad", 0) || n == prefs.getInt("webNew", 0)) return waiting()
+            fun checked() = prefs.edit().putLong("webChecked", System.currentTimeMillis()).apply()      // only once it's finished: a download that broke off is tried again on the next open
+            if (n <= version || n == prefs.getInt("webBad", 0) || n == prefs.getInt("webNew", 0)) { checked(); return waiting() }
             val block = sw.substringAfter("const FILES = [").substringBefore("];")
             val names = Regex("'\\./([^']+)'").findAll(block).map { it.groupValues[1] }.filter { !it.contains("..") }.toList() + "sw.js"
             if (names.size < 10) return false
@@ -77,6 +77,7 @@ class WebFiles(private val c: Context) {
             if (versionOf(File(tmp, "sw.js").readText()) != n || !File(tmp, "index.html").readText().contains("js/main.js")) return false
             if (!tmp.renameTo(File(c.filesDir, "web-$n"))) return false
             prefs.edit().putInt("webNew", n).putInt("webTries", 0).commit()
+            checked()
             return true
         } catch (e: Exception) { return false }      // offline: try again later
     }
