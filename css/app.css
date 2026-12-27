@@ -2214,3 +2214,13 @@ button.ct-day:hover { background: color-mix(in srgb, var(--accent) 8%, transpare
   .lib-page { max-width: 1100px; width: 100%; margin: 0 auto; }
   .lib-shelves { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
 }
+
+/* Memories: a card with a past day */
+.dy-mem { border-left: 5px solid var(--mc, transparent) !important; }
+.dy-memtop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.days-wrap .dy-mem h3 { font-size: 17px; }
+.dy-mem p { margin: 0; }
+.dy-memmain { font-size: 16px; font-weight: 500; }
+.dy-memdid { font-size: 13.5px; }
+.dy-memnote { font-size: 14px; line-height: 1.5; color: var(--muted); white-space: pre-line; }
+.dy-mem .row { display: flex; gap: 8px; }
