@@ -30,6 +30,8 @@ css/app.css            design system: colour tokens, dark mode, animations, all 
 js/core.js             helpers, saved data (load/save/normalize), merge for sync, undo, toast,
                        sounds + vibration, bottom sheet (swipe-down + back button), box menu,
                        quick-add parser (parseQuickAdd)
+js/app.js              v0.22: everything for the Android app (IN_APP, APP = TaskStackNative, appHas('name')): what it's sent (reminders, widgets, timer,
+                       now, habits), taps that come back (appQueue), sign-in, saveBlob() for every download, voice, bar colours, App set-up sheet
 js/repeat.js           repeating tasks: rule maths, "every ..." parser, Repeat picker, stacking copies,
                        the "how it comes back" explanation
 js/lists.js            lists (College, Projects ...): chip filter bar on Tasks/Matrix/Calendar,
@@ -64,6 +66,8 @@ js/ctcharts.js         chart read-outs (data-tip + tipAttr, tap / slide / hover)
 js/ctlog.js            live mode / going to sleep, gaps + smart fill, copy yesterday, day templates, notes + 👍/👎,
                        gap reminders, goals + budgets, ideal day, 7-day challenges, CSV export, month poster
 js/ctexport.js         Export my time log: last N days (1–365) as AI-ready text (+ your question), JSON or CSV; copy / download
+js/phone.js            ColorTracker → Phone (app only): days, hours, apps, every opening, week vs week, fills empty ColorTracker time, sleep guess
+js/health.js           sleep / workouts / steps from a watch through Health Connect (app only)
 js/notes.js            Notes (v0.16): notebooks (Daily = a page per date, Page = one long note), list / search / week view,
                        plain-text editor with a small markdown subset + read view, copy previous day, line → task, voice typing,
                        streaks, notes in the Calendar day card (calNotesHTML)
@@ -71,6 +75,8 @@ js/days.js             Days (v0.21): two-tap day (mood + activities + main line)
 js/dayyear.js          Days: the year grid (portrait on phones, landscape from 700px, CSS only) + activity highlight / average mood
 js/library.js          Days → Library: movies, shows, books, games (Now / Next / Done), linked to days
 js/memories.js         Days: the memories card
+js/fresh.js            Start fresh: sort late tasks after days away; late tasks folded into one line when there are more than 5
+js/yearwrap.js         "Your 2026": cards per section with monthly bars, saved as an image (personal cards left out by default)
 js/plan.js             banner, Plan your day, Wrap up, Weekly review, Logbook, Countdowns, Templates,
                        day notes (state.days), completionsByDay()
 js/profile.js          avatar + profile sheet: stats, level/XP, goals, reminder settings, sections on/off,
@@ -81,6 +87,7 @@ js/telegram.js         Reminders sheet (channels, coming up, defaults for new ta
 js/navbar.js           phone bottom bar: which sections sit in the bar (ui.tabBar), the More button + "All sections" sheet
 js/main.js             section switching, settings sheet, Ctrl+K command bar, keyboard, start-up
 sw.js                  service worker (offline)
+android/               the Android app (Kotlin). README.md there: how to build, sign, release, and what each file does
 worker/                NOT part of the app: the Cloudflare Worker that sends Telegram reminders (worker.js, README.md with
                        Utkarsh's setup steps, wrangler.toml). He pastes worker.js into the Cloudflare dashboard after it changes.
 manifest.webmanifest   install-as-app info
@@ -89,7 +96,7 @@ manifest.webmanifest   install-as-app info
 `grep -ho "^function [A-Za-z0-9_]*\|^const [A-Za-z0-9_]*\|^let [A-Za-z0-9_]*" js/*.js | awk '{print $2}' | sort | uniq -d` (must print nothing),
 and give new CSS classes names no other section uses (check with grep first).
 Scripts are plain `<script>` tags sharing globals, loaded in this order:
-core, repeat, lists, remind, matrix, tasks, calendar, calplus, tasksplus, focus, habits, colortracker, kinds, ctstats, ctview, ctcharts, ctlog, ctexport, notes, plan, days, dayyear, library, memories, profile, telegram, navbar, sync, main. Top-level names must be unique across files.
+core, app, repeat, lists, remind, matrix, tasks, calendar, calplus, tasksplus, focus, habits, colortracker, kinds, ctstats, ctview, ctcharts, ctlog, ctexport, phone, health, notes, plan, days, dayyear, library, memories, fresh, yearwrap, profile, telegram, navbar, sync, main. Top-level names must be unique across files.
 Click handlers are registered as `actions.<name> = function (el, e) {...}` and triggered by `data-action="<name>"`.
 
 ## Must-do on every change
@@ -175,6 +182,15 @@ Click handlers are registered as `actions.<name> = function (el, e) {...}` and t
 - Far-off tasks (`isFarOff(t)`: planned date more than 6 days ahead): hidden from the Matrix (a note under it counts them), folded into a collapsed "Scheduled" group in Tasks, always shown in the Calendar. Ticking one asks "Done already?" first (`askDoneEarly`), because one stray tick on a repeating task silently moves it a whole month on. A task with only a far deadline stays visible.
 - Snapshot before a change (`snapshot('label')`) so Undo works; show `toast(msg, { undo: true })` for anything destructive.
 
+## Android app (v0.22)
+- The app shows THIS website's files from its own copy, and downloads newer ones when `CACHE_NAME` on the website is higher. So page changes reach the
+  app by pushing, without a new APK. A new APK is only needed when something in android/ changes (then: versionCode + 1, see android/README.md).
+- The page can be newer than the installed APK: check anything new with `appHas('name')`, never rename or remove a method in Bridge.kt.
+- Widgets and notifications never change data themselves. They queue `{ type: done | snooze | mood | act | live | habit }`, and `appQueue()` applies it.
+- Every download goes through `saveBlob(name, blob)`; links open in the phone's browser; `Notification`, `serviceWorker` and speech don't exist there.
+- Phone use and health data stay on the phone. Only blocks painted into ColorTracker sync.
+- Speed: use `withCtIndex(fn)` around anything that asks for many days of ColorTracker, and don't call `ctStats` for all time on start-up.
+
 ## Gestures he asked to remove (don't bring them back)
 - No swipe on task rows (right = done, left = delete). Rows only have hold (box menu; drag in the Matrix).
 - Calendar: no pinch / Ctrl+scroll zoom, no haptic() calls anywhere in calendar.js / calplus.js. Paging needs one long sideways
@@ -220,7 +236,5 @@ Click handlers are registered as `actions.<name> = function (el, e) {...}` and t
 6. ~~Weekly review, countdowns, morning plan~~ (done: plan.js). Still: snooze swipe, Google Calendar events (read-only)
 7. ~~Journal~~ (done: Notes, v0.16). Maybe later: photos, hashtags, reminders, export
 8. Teams / shared lists (a list file shared through Drive)
-9. Android app (next big step, Dec 2026): needed for home-screen widgets (Two-tap day first) and automatic phone tracking.
-   Phone tracking = UsageStatsManager.queryEvents (each app's open / close moments, so exact times), user switches on "Usage access" in Android
-   settings; Android keeps those events only a few days, so the app must copy them regularly. Google blocks its sign-in page inside a plain WebView,
-   so Drive sync needs native Google sign-in there. Phone tracking should fill ColorTracker by itself (e.g. Instagram → Time waste), editable.
+9. ~~Android app~~ (done: android/, v0.22). Next there: set ANDROID_KEY = true in js/app.js once Utkarsh has registered the app in his Google Cloud
+   project (steps in android/README.md), so sign-in renews without a browser page.
