@@ -11,3 +11,5 @@ adb shell am start -W -n $P/.MainActivity; sleep 25; shot 01-first
 python3 android/check/drive.py $O 2>&1 | tee $O/out.txt
 adb logcat -d > $O/logcat.txt
 grep -E "TaskStack|AndroidRuntime|FATAL" $O/logcat.txt | grep -v "I ActivityTaskManager" | tail -60 > $O/log-short.txt
+
+adb uninstall $P; adb install -g android/check/final.apk && python3 android/check/final.py $O 2>&1 | tee $O/final.txt

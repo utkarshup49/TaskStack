@@ -3,4 +3,3 @@ build/
 local.properties
 *.jks
 key.properties
-*.apk

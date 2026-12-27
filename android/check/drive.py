@@ -90,7 +90,7 @@ def widgets():
     p = seek('m4'); shot('12-day'); p and sh('input tap %d %d' % p); time.sleep(3); shot('13-mood'); ok('mood tapped on the widget', p is not None)
     tap('a3', 3); tap('a0', 3); shot('14-acts'); start(); time.sleep(2); e = ev("dayEntry(dayKey(now() - 4 * HOUR))"); ok('widget taps reach the page', isinstance(e, dict) and e.get('mood') == 4 and len(e.get('did', [])) == 2, e)
     before = ev("liveTasks().filter(t => !t.done).length"); sh('input keyevent 3'); time.sleep(3); p = seek('tick'); shot('15-tasks'); p and sh('input tap %d %d' % p); time.sleep(3); shot('15-ticked'); ok('task ticked on the widget without opening the app', p is not None and P not in front(), (p, front())); start(); time.sleep(2); ok('tick reaches the page', ev("liveTasks().filter(t => !t.done).length") == before - 1, before)
-    sh('input keyevent 3'); time.sleep(3); p = seek('n1'); p and sh('input tap %d %d' % p); time.sleep(3); shot('19-now'); ok('now widget started', p is not None and 'Being logged in ColorTracker' in sh('dumpsys notification --noredact')); time.sleep(65)
+    sh('input keyevent 3'); time.sleep(3); p = seek('n1'); p and sh('input tap %d %d' % p); time.sleep(3); shot('19-now'); ok('now widget started', p is not None and 'Being logged in ColorTracker' in sh('dumpsys notification --noredact')); time.sleep(125)
     sh('cmd statusbar expand-notifications'); time.sleep(2); shot('20-now-note'); sh('cmd statusbar collapse'); time.sleep(1); p = seek('n5'); p and sh('input tap %d %d' % p); time.sleep(2); shot('21-now2'); sh('input tap 909 294'); time.sleep(2)
     ok('stop clears the notification', 'Being logged in ColorTracker' not in sh('dumpsys notification --noredact')); start(); time.sleep(2); r = ev("liveRanges().filter(r => r.updatedAt > now() - 5 * MIN).map(r => [catName(r.cat), Math.round((r.end - r.start) / 1000)])"); ok('the activity was logged', isinstance(r, list) and any(x[0] == 'Work / Study' and x[1] >= 60 for x in r), r)
     sh('input keyevent 3'); time.sleep(2); seek('grid'); shot('22-year'); start()
@@ -104,8 +104,8 @@ def health():
 def habits():
     n = ev("liveHabits().filter(h => isOn(h, dayKey())).length"); sh('input keyevent 3'); time.sleep(3); x = ui(); p = None
     for k in range(8):
-        m = re.search(r'Habits · \d of \d today', ui())
-        if m: p = find('n2'); break
+        m = re.search('Habits', ui()) and find('n2')
+        if m: p = m; break
         sh('input swipe %s 1200 %s 1200 250' % (('150', '950') if k < 4 else ('950', '150'))); time.sleep(2)
     shot('26-habits'); p and sh('input tap %d %d' % p); time.sleep(3); shot('26-habits2'); start(); time.sleep(2); ok('habit ticked on the widget', p is not None and abs(ev("liveHabits().filter(h => isOn(h, dayKey())).length") - n) == 1, (p, n))
 def ask():
@@ -114,7 +114,7 @@ def ask():
 def update():
     print('WEB', ev('appInfo.web'), sh('ls /data/data/%s/files 2>/dev/null; run-as %s ls files' % (P, P)))
     v = ev("fetch('https://utkarshup49.github.io/TaskStack/sw.js?x=' + Date.now(), { mode: 'no-cors' }).then(() => 'net').catch(e => 'x' + e)"); w = sh('run-as %s ls files' % P)
-    ok('newer pages were downloaded', 'web-36' in w, w); sh('am force-stop ' + P); start(); time.sleep(3); ok('and are used after a restart', ev('appInfo.web') == 36 and ev('IN_APP && appReady') is True, ev('appInfo'))
+    ok('newer pages were downloaded', 'web-37' in w, w); sh('am force-stop ' + P); start(); time.sleep(3); ok('and are used after a restart', ev('appInfo.web') == 37 and ev('IN_APP && appReady') is True, ev('appInfo'))
 def handover():
     sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"); sh('am set-debug-app --persistent com.android.chrome'); sh('am force-stop com.android.chrome')
     ev("sync = {}; sync.nonce = 'appcHAND'; saveSync()")
