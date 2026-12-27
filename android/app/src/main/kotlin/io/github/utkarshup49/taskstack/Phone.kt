@@ -40,9 +40,10 @@ object Phone {
     fun allowed(c: Context): Boolean = c.getSystemService(AppOpsManager::class.java)
         .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), c.packageName) == AppOpsManager.MODE_ALLOWED
 
+    // (Settings has a hidden stand-in home screen, but time in Settings is time on the phone.)
     private fun homeScreens(c: Context): Set<String> =
         c.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-            .map { it.activityInfo.packageName }.toSet() + setOf("com.android.systemui", "android")
+            .map { it.activityInfo.packageName }.toSet() - "com.android.settings" + setOf("com.android.systemui", "android")
 
     /** Copy everything new from Android's log into our database. */
     @Synchronized
