@@ -38,6 +38,7 @@ function applyTheme() {
   setTimeout(function () {
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = getComputedStyle(document.body).backgroundColor;
+    appColours();
   }, 320);
 }
 
@@ -47,6 +48,7 @@ function showView(v) {
     const parts = v.split('/');
     v = parts[0];
     if (v === 'colortracker' && parts[1] === 'stats') openCtStatsFromHash(parts[2]);
+    if (v === 'colortracker' && parts[1] === 'phone' && IN_APP) ctPage = 'phone';
   }
   if (VIEWS.indexOf(v) === -1 || (state.settings.hiddenTabs || []).indexOf(v) !== -1) v = 'tasks';
   const changed = v !== view;
@@ -67,7 +69,7 @@ function showView(v) {
   }
   closeBoxMenu();
   closePop();
-  if (!sheetCtx && !(history.state && history.state.overlay)) { try { history.replaceState(null, '', '#' + v + (v === 'colortracker' && ctPage === 'stats' ? '/stats/' + ctTab : '')); } catch (e) {} }
+  if (!sheetCtx && !(history.state && history.state.overlay)) { try { history.replaceState(null, '', '#' + v + (v !== 'colortracker' || ctPage === 'paint' ? '' : ctPage === 'phone' ? '/phone' : '/stats/' + ctTab)); } catch (e) {} }
   if (v === 'tasks') renderTaskList();
   if (v === 'calendar') renderCalendar();
   if (v === 'focus') renderFocus();
@@ -400,21 +402,45 @@ startReminders();
 startTelegram();
 setupVoiceAdd();
 // Home-screen shortcuts (long-press the app icon): ?do=add opens the add box, ?do=focus starts a session.
-(function homeShortcut() {
-  const p = new URLSearchParams(location.search);
-  const what = p.get('do');
-  if (!what) return;
-  try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
-  if (what === 'add') { showView('tasks'); setTimeout(function () { $('taskInput').focus(); }, 200); }
+// The Android app calls this too, for its widgets, notifications and things shared into it.
+function doShortcut(what, extra) {
+  if (sheetOpen()) { closeSheet(); setTimeout(function () { doShortcut(what, extra); }, 380); return; }
+  if (what === 'add') { showView('tasks'); setTimeout(function () { $('taskInput').focus(); if (appHas('keyboard')) APP.keyboard(); }, 200); }
   else if (what === 'day') { dySel = null; dyPage = 'home'; showView('days'); }
+  else if (what === 'year') { showView('days'); if (dyPage !== 'year') dyGo('year'); }
   else if (what === 'log') { showView('colortracker'); setTimeout(function () { actions.ctgaps(); }, 300); }
   else if (what === 'focus') { showView('focus'); if (!state.timer.running) { if (state.timer.mode !== 'focus') setMode('focus'); startPause(); } }
+  else if (what === 'timer') showView('focus');
+  else if (what === 'tasks') showView('tasks');
+  else if (what === 'phone') { showView('colortracker'); if (IN_APP) setCtPage('phone'); }
+  else if (what === 'task') { if (findTask(extra)) { showView('tasks'); openTask(extra); } }
+  else if (what === 'plan') { if (actions.planday) actions.planday(); }
+  else if (what === 'wrap') { if (actions.wrapday) actions.wrapday(); }
+  else if (what === 'share') shareIn(extra || '');
+}
+// Text or a link shared from another app becomes a new task: words = the title, links = the notes.
+function shareIn(text) {
+  const links = text.match(/https?:\/\/\S+/g) || [];
+  const words = text.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+  showView('tasks');
+  openNewTaskSheet({ title: (words || links[0] || '').slice(0, 200) }, {});
+  const t = sheetTask();
+  if (!t) return;
+  t.notes = links.join('\n') + (words.length > 200 ? '\n' + words : '');
+  refreshTaskSheet();
+}
+(function homeShortcut() {
+  const what = new URLSearchParams(location.search).get('do');
+  if (!what) return;
+  try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+  doShortcut(what);
 })();
 // Quietly re-check the date-based bits (banner, Today) when the day changes or the app comes back.
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { renderPlanBits(); if (view === 'tasks') renderTaskList(); } });
 setInterval(function () { if (!sheetOpen()) renderPlanBits(); }, 5 * 60000);
 
 // offline support + "Install app"
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !IN_APP) {       // the app has its own copy of the files
   try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
 }
+startApp();

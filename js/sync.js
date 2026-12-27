@@ -83,18 +83,22 @@ function redirectUri() { return location.origin + location.pathname.replace(/ind
 function googleSignIn(mode) {
   if (!GOOGLE_CLIENT_ID) { toast('Sync isn\'t set up yet: the app is missing its Google client ID.'); return; }
   if (!navigator.onLine) { toast('You\'re offline. Connect to the internet to sign in.'); return; }
+  if (mode === 'silent') sync.lastAutoAuth = now();
+  if (IN_APP) { appSignIn(mode); return; }     // app.js: through the phone's browser, this page stays open
   sync.nonce = uid() + uid();                 // checked on the way back, so only our own request is accepted
   sync.returnView = location.hash.slice(1) || 'tasks';
-  if (mode === 'silent') sync.lastAutoAuth = now();
   saveSync();
+  location.href = googleURL(mode, sync.nonce);
+}
+function googleURL(mode, nonce) {
   const p = {
     client_id: GOOGLE_CLIENT_ID, redirect_uri: redirectUri(), response_type: 'token',
-    scope: DRIVE_SCOPE + ' email', include_granted_scopes: 'true', state: sync.nonce
+    scope: DRIVE_SCOPE + ' email', include_granted_scopes: 'true', state: nonce
   };
   if (mode === 'new') p.prompt = 'select_account';
   if (mode === 'silent') p.prompt = 'none';
   if (mode !== 'new' && sync.email) p.login_hint = sync.email;
-  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams(p).toString();
+  return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams(p).toString();
 }
 
 // Google sends us back with #access_token=... (or #error=...). Read it before main.js reads the #view.
@@ -104,7 +108,11 @@ function googleSignIn(mode) {
   const p = new URLSearchParams(h.slice(1));
   const ours = !!sync.nonce && p.get('state') === sync.nonce;
   try { history.replaceState(null, '', location.pathname + location.search + '#' + (ours && sync.returnView || 'tasks')); } catch (e) {}
-  if (!ours) return;
+  if (ours) takeGoogleReply(p);
+})();
+// Keep the key Google sent, or note what went wrong (showSyncNotice says it). trusted = it came from Android itself, not from a link.
+function takeGoogleReply(p, trusted) {
+  if (!trusted && !(sync.nonce && p.get('state') === sync.nonce)) return false;
   sync.nonce = null;
   const silent = now() - (sync.lastAutoAuth || 0) < MIN;
   if (p.get('access_token')) {
@@ -126,7 +134,8 @@ function googleSignIn(mode) {
     syncNotice = 'Google sign-in didn\'t work (' + p.get('error') + ').';
   }
   saveSync();
-})();
+  return true;
+}
 
 // Only hop to Google on our own when nothing on screen would be lost by reloading the page.
 function canLeavePage() {
@@ -369,17 +378,22 @@ async function fetchEmail() {
     if (typeof renderAvatar === 'function') renderAvatar();
   } catch (e) {}
 }
-function startSync() {
-  updateSyncUI();
+function showSyncNotice() {
   if (syncNotice === 'welcome') {
     toast('Signed in. Syncing with Google Drive…');
     fetchEmail();
   } else if (syncNotice) {
     toast(syncNotice);
   }
-  if (!sync.signedIn) return;
-  if (!tokenOk()) renewToken(true);
-  else { syncNow(false); if (!sync.infoAt) fetchEmail(); }    // older sign-ins: fetch the name / photo for the profile once
+  syncNotice = '';
+}
+function startSync() {
+  updateSyncUI();
+  showSyncNotice();
+  if (sync.signedIn) {
+    if (!tokenOk()) renewToken(true);
+    else { syncNow(false); if (!sync.infoAt) fetchEmail(); }    // older sign-ins: fetch the name / photo for the profile once
+  }
   setInterval(function () { if (document.visibilityState === 'visible') syncNow(false); }, SYNC_POLL);
   document.addEventListener('visibilitychange', function () {
     if (!sync.signedIn) return;

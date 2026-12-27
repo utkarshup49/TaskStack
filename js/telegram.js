@@ -107,6 +107,9 @@ function remRowHTML(icon, name, state2, ok, extra) {
 }
 function remNotifyRow() {
   const PHONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>';
+  if (IN_APP) return appInfo.notify
+    ? remRowHTML(PHONE, 'Notifications on this phone', 'On · they ring even when the app is closed', true, '<button class="btn small" data-action="ptestnote">Test</button>')
+    : remRowHTML(PHONE, 'Notifications on this phone', 'Off', false, '<button class="btn small primary" data-action="allownotify">Allow</button>');
   if (!('Notification' in window)) return remRowHTML(PHONE, 'Notifications on this device', 'Not available in this browser', false);
   if (Notification.permission === 'granted') return remRowHTML(PHONE, 'Notifications on this device', 'On · while TaskStack is open or was used recently', true, '<button class="btn small" data-action="ptestnote">Test</button>');
   if (Notification.permission === 'denied') return remRowHTML(PHONE, 'Notifications on this device', 'Blocked in your browser settings for this site', false);

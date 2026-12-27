@@ -304,6 +304,7 @@ function stopAmbient() {
 // ---------- keep the screen on, and tell you when time is up ----------
 let wakeLock = null;
 async function keepAwake(on) {
+  if (IN_APP) { APP.stayAwake(on); return; }
   try {
     if (on && 'wakeLock' in navigator && !wakeLock) {
       wakeLock = await navigator.wakeLock.request('screen');
@@ -315,6 +316,7 @@ document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible' && state.timer.running) keepAwake(true);
 });
 function askNotifyOnce() {
+  if (IN_APP) { askNotify(); return; }
   try {
     if (!('Notification' in window) || Notification.permission !== 'default' || state.ui.askedNotify) return;
     state.ui.askedNotify = true;
@@ -323,6 +325,7 @@ function askNotifyOnce() {
   } catch (e) {}
 }
 function notifyDone(mode) {
+  if (IN_APP) return;                      // the app has its own alarm for the end of a session
   try {
     if (document.visibilityState === 'visible' || !('Notification' in window) || Notification.permission !== 'granted') return;
     const body = mode === 'focus' ? 'Focus session done. Time for a break.' : 'Break over. Ready to focus?';

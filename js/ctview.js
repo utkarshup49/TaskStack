@@ -14,7 +14,7 @@
      and Year in pixels open as sheets.
    ========================================================= */
 
-let ctPage = 'paint';            // 'paint' | 'stats'
+let ctPage = 'paint';            // 'paint' | 'stats' | 'phone' (phone.js, Android app only)
 let ctTab = 'overview';
 let ctStatsKey = '';             // what the stats page was last drawn from (skip needless redraws)
 let ctStatsAt = 0;
@@ -248,9 +248,10 @@ function ctDataKey() {
 
 // ---------- page switch ----------
 function applyCtPage() {
-  const stats = ctPage === 'stats';
-  $('ctPaintWrap').hidden = stats;
-  $('ctStats').hidden = !stats;
+  $('ctPaintWrap').hidden = ctPage !== 'paint';
+  $('ctStats').hidden = ctPage !== 'stats';
+  $('ctPhone').hidden = ctPage !== 'phone';
+  $('ctPhoneBtn').hidden = !IN_APP;
   document.querySelectorAll('[data-action="ctpage"][data-seg]').forEach(function (b) {
     b.classList.toggle('on', b.dataset.p === ctPage);
     b.setAttribute('aria-pressed', b.dataset.p === ctPage);
@@ -259,16 +260,17 @@ function applyCtPage() {
 function setCtPage(p, tab) {
   if (tab) ctTab = tab;
   if (p === ctPage && !tab) return;
-  const wasStats = ctPage === 'stats';
+  const wasSub = ctPage !== 'paint';
   ctPage = p;
-  if (p === 'stats' && !wasStats) { try { history.pushState({ overlay: 'ctstats' }, '', '#colortracker/stats/' + ctTab); } catch (e) {} }
-  else if (p === 'stats') { try { history.replaceState(history.state, '', '#colortracker/stats/' + ctTab); } catch (e) {} }
-  if (p === 'paint' && wasStats && history.state && history.state.overlay === 'ctstats') { ignorePop++; history.back(); }
+  const hash = p === 'phone' ? '#colortracker/phone' : '#colortracker/stats/' + ctTab;
+  if (p !== 'paint' && !wasSub) { try { history.pushState({ overlay: 'ctstats' }, '', hash); } catch (e) {} }
+  else if (p !== 'paint') { try { history.replaceState(history.state, '', hash); } catch (e) {} }
+  if (p === 'paint' && wasSub && history.state && history.state.overlay === 'ctstats') { ignorePop++; history.back(); }
   renderColor();
   $('main').scrollTop = 0;
 }
 window.addEventListener('popstate', function () {
-  if (ctPage === 'stats' && !(history.state && history.state.overlay === 'ctstats') && !sheetCtx) {
+  if (ctPage !== 'paint' && !(history.state && history.state.overlay === 'ctstats') && !sheetCtx) {
     ctPage = 'paint';
     if (view === 'colortracker') renderColor();
   }
@@ -317,9 +319,11 @@ const ctBaseRender = renderColor;
 renderColor = function () {
   applyCtPage();
   if (ctPage === 'stats') { renderCtStats(false); return; }
+  if (ctPage === 'phone') { renderPhone(); return; }
   ctBaseRender();
   renderLiveOverlay();
   renderCtDayCard();
+  renderPhoneTip();
 };
 
 // ---------- the Stats page ----------
@@ -774,12 +778,7 @@ actions.ctwrapimg = function () {
   });
   g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = '30px system-ui, sans-serif'; g.fillText('TaskStack · ColorTracker', 70, 1300);
   c.toBlob(function (blob) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'taskstack-wrapped-' + dayKey() + '.png';
-    document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    toast('Image saved. Share it from your downloads.');
+    saveBlob('taskstack-wrapped-' + dayKey() + '.png', blob, 'Image saved. Share it from your downloads.');
   });
 };
 let pixelsMode = 'score';

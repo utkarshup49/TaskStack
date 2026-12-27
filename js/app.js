@@ -1,0 +1,283 @@
+/* =========================================================
+   The Android app. This file does nothing on the website.
+   - The app (folder android/) shows these same pages and adds an object
+     called TaskStackNative (Bridge.kt). IN_APP is true when it's there.
+   - Page → app: APP.reminders(...), APP.widget(...), APP.saveFile(...) …
+     The page can be newer than the installed app, so anything added later
+     must be checked first with appHas('name').
+   - App → page: appEvent(name, data), at the bottom.
+   - What it covers: Google sign-in through the phone's browser, reminders
+     and the focus timer while the app is closed, widgets (and the taps made
+     on them), saving files, voice typing, the colours of the phone's bars,
+     and the "Set up the app" sheet.
+   ========================================================= */
+
+const APP = window.TaskStackNative || null;
+const IN_APP = !!APP;
+const APP_DOWNLOAD = 'https://github.com/utkarshup49/TaskStack/releases/latest/download/TaskStack.apk';
+let appInfo = {};            // { app, web, notify, usage, authTab, pin, speech … }
+let appReady = false;        // everything has loaded and drawn
+let appPushTimer = 0;
+const appLast = {};          // what was last sent, so nothing is sent twice
+
+function appHas(name) { return IN_APP && typeof APP[name] === 'function'; }
+function readAppInfo() { if (IN_APP) { try { appInfo = JSON.parse(APP.info()); } catch (e) {} } }
+readAppInfo();
+
+// ---------- what the app needs to know: reminders, widgets, timer ----------
+function appSoon() {                       // called by save()
+  if (!IN_APP || !appReady) return;
+  clearTimeout(appPushTimer);
+  appPushTimer = setTimeout(appPush, 500);
+}
+function appPush() {
+  if (!IN_APP || !appReady) return;
+  clearTimeout(appPushTimer);
+  appSend('reminders', appReminders());
+  appSend('widget', appWidgetData());
+  appSend('timer', appTimerData());
+}
+function appSend(name, data) {
+  const text = JSON.stringify(data);
+  if (appLast[name] === text) return;
+  appLast[name] = text;
+  APP[name](text);
+}
+function appReminders() {
+  const list = comingReminders(60).map(function (r) {
+    const t = findTask(r.t);
+    return { id: r.id, t: r.t, at: r.at, title: r.title, sub: r.sub, due: t.due };
+  });
+  if (state.settings.nudges) {             // "Plan your day" at 8 am, "Wrap up" at 9 pm
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(midnight(now()), i);
+      const e = dayEntry(dayKey(d)) || {};
+      if (!e.planned) list.push({ id: 'plan-' + dayKey(d), t: '', open: 'plan', at: d + 8 * HOUR, title: 'Plan your day', sub: 'Two minutes: pick today\'s tasks and your top 3.' });
+      if (!e.wrapped) list.push({ id: 'wrap-' + dayKey(d), t: '', open: 'wrap', at: d + 21 * HOUR, title: 'Wrap up the day', sub: 'Move what\'s left, and note how today went.' });
+    }
+  }
+  return list.filter(function (r) { return r.at > now(); });
+}
+function appWidgetData() {
+  const today = midnight(now());
+  const from = dayKey(Math.min(new Date(new Date().getFullYear(), 0, 1).getTime(), addDays(today, -7)));
+  const days = {};
+  state.days.forEach(function (d) {
+    if (d.deleted || d.id[0] === 'w' || d.id < from) return;
+    if (d.mood || (d.did || []).length) days[d.id] = { m: d.mood || 0, d: d.did || [] };
+  });
+  const heads = stackHeads();
+  const tasks = liveTasks().filter(function (t) {
+    const d = taskDate(t);
+    return !t.done && !t.someday && !stackHidden(t, heads) && (d === null || midnight(d) <= addDays(today, 14));
+  }).map(function (t) {
+    const d = taskDate(t);
+    const time = t.due !== null && t.hasTime ? fmtTime(t.due) + ' · ' : '';
+    return { t: t.id, title: t.title, sub: time + listOf(t).name, day: d === null ? '' : dayKey(d), due: t.due, sort: d === null ? addDays(today, 1) - 1 : (t.hasTime ? d : midnight(d) + 20 * HOUR) };
+  }).sort(function (a, b) { return a.sort - b.sort; }).slice(0, 80);
+  tasks.forEach(function (t) { delete t.sort; });
+  return { days: days, acts: liveDayActs().slice(0, 10).map(function (a) { return { id: a.id, i: a.icon, n: a.name }; }), tasks: tasks };
+}
+function appTimerData() {
+  const tm = state.timer;
+  const focus = tm.mode === 'focus';
+  const task = tm.taskId ? findTask(tm.taskId) : null;
+  return {
+    end: tm.running ? tm.endsAt : 0,
+    title: focus ? 'Focusing' : 'On a break',
+    sub: focus ? (tm.intent || (task ? task.title : '')) : 'Back to it when this ends',
+    done: focus ? 'Focus session done. Time for a break.' : 'Break over. Ready to focus?'
+  };
+}
+
+// ---------- taps made on a widget or a notification while the page wasn't looking ----------
+function appQueue() {
+  let list = [];
+  try { list = JSON.parse(APP.takeQueue()); } catch (e) {}
+  if (!list.length) return;
+  list.forEach(function (a) {
+    const t = a.t ? findTask(a.t) : null;
+    if (a.type === 'done') {
+      // Same date as when it was ticked: a repeating task already ticked on another device has moved on.
+      if (t && !t.done && !t.deleted && (t.due || null) === (a.due || null)) { remDoneWith(t.id); toggleTask(t.id, false, true); }
+    } else if (a.type === 'snooze') {
+      if (t && !t.done && a.until > now()) {
+        remDoneWith(t.id);
+        t.reminders = t.reminders.filter(function (r) { return !(r.type === 'abs' && r.snooze); });
+        t.reminders.push({ id: uid(), type: 'abs', at: a.until, snooze: true });
+        t.updatedAt = now();
+      }
+    } else if (a.type === 'mood') {
+      setDay(a.day, { mood: a.m || null });
+    } else if (a.type === 'act') {
+      const did = ((dayEntry(a.day) || {}).did || []).filter(function (x) { return x !== a.id; });
+      if (a.on) did.push(a.id);
+      setDay(a.day, { did: did });
+    }
+  });
+  save();
+  dyFlush();
+  renderAll();
+  if (view === 'days') renderDays(true);
+}
+
+// ---------- the app was opened by something: icon shortcut, widget, notification, share, sign-in ----------
+function appLaunches() {
+  let list = [];
+  try { list = JSON.parse(APP.takeLaunches()); } catch (e) {}
+  list.forEach(function (x) {
+    if (x.what === 'auth' || x.what === 'authnative') appGoogleReply(x.extra, x.what === 'authnative');
+    else doShortcut(x.what, x.extra);
+  });
+}
+
+// ---------- Google sign-in ----------
+// ANDROID_KEY = the app is registered in the Google Cloud project (see android/README.md). Then the phone
+// itself hands out new keys, with no page and no hourly renewing. Until then the browser is used.
+const ANDROID_KEY = false;
+function appSignIn(mode) {
+  sync.authMode = mode;
+  saveSync();
+  if (ANDROID_KEY) APP.googleQuiet(mode === 'new' ? '' : (sync.email || ''), mode !== 'silent');
+  else appBrowserSignIn(mode);
+}
+function appBrowserSignIn(mode) {
+  if (mode === 'silent' && !appInfo.authTab) { setSyncStatus('reconnect'); return; }
+  sync.nonce = (appInfo.authTab ? 'appt' : 'appc') + uid() + uid();       // index.html looks at the first letters
+  saveSync();
+  APP.signIn(googleURL(mode, sync.nonce));
+}
+function appGoogleReply(query, native) {
+  const p = new URLSearchParams(query);
+  if (native && p.get('error') === 'unavailable') { appBrowserSignIn(sync.authMode || 'tap'); return; }
+  if (!native && !p.get('state')) p.set('state', sync.nonce || '');       // closed the browser: there's only an error
+  if (!native && p.get('access_token') && new URLSearchParams(query).get('state') !== sync.nonce) return;
+  if (!takeGoogleReply(p, native)) return;
+  showSyncNotice();
+  if (sync.signedIn && tokenOk()) syncNow(false);
+  else setSyncStatus(sync.signedIn ? 'reconnect' : 'off');
+  refreshAppSetup();
+}
+
+// ---------- saving files (a web view can't download) ----------
+function saveBlob(name, blob, message) {
+  if (IN_APP) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      const ok = APP.saveFile(name, blob.type || 'application/octet-stream', reader.result.split(',')[1] || '');
+      toast(ok ? 'Saved in your Downloads folder: ' + name : 'Could not save the file. Check the free space on your phone.');
+    };
+    reader.readAsDataURL(blob);
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  if (message) toast(message);
+}
+
+// ---------- voice typing: the phone's own, behaving like the browser's ----------
+let appSpeech = null;
+function AppSpeech() { this.continuous = false; this.interimResults = false; this.lang = 'en-IN'; }
+AppSpeech.prototype.start = function () { this.stopped = false; appSpeech = this; APP.listen(this.lang, !!this.interimResults); };
+AppSpeech.prototype.stop = function () { this.stopped = true; APP.stopListening(); };
+function appSpeechEvent(d) {
+  const s = appSpeech;
+  if (!s) return;
+  if (d.type === 'result') {
+    s.heard = !!d.text;
+    if (!d.text) return;
+    const r = [{ transcript: d.text }];
+    r.isFinal = d.final;
+    if (s.onresult) s.onresult({ resultIndex: 0, results: [r] });
+  } else if (d.type === 'error') {
+    s.heard = false;
+    if (s.onerror) s.onerror({ error: d.error });
+    if (d.error === 'not-allowed' || d.error === 'service-not-allowed') appSpeechEvent({ type: 'end' });
+  } else if (d.type === 'end') {
+    if (s.continuous && !s.stopped && s.heard) { s.heard = false; APP.listen(s.lang, !!s.interimResults); return; }
+    appSpeech = null;
+    if (s.onend) s.onend();
+  }
+}
+if (IN_APP && appInfo.speech) { window.SpeechRecognition = AppSpeech; window.webkitSpeechRecognition = AppSpeech; }
+else if (IN_APP) { window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined; }
+
+// ---------- the phone's status bar and navigation bar take the page's colours ----------
+let appPixel = null;
+function solidColour(css) {                // any CSS colour → [r, g, b]
+  if (!appPixel) { const c = document.createElement('canvas'); c.width = c.height = 1; appPixel = c.getContext('2d', { willReadFrequently: true }); }
+  appPixel.fillStyle = '#000';
+  appPixel.fillStyle = css;
+  appPixel.fillRect(0, 0, 1, 1);
+  return Array.prototype.slice.call(appPixel.getImageData(0, 0, 1, 1).data, 0, 3);
+}
+function hexColour(c, shade) { return '#' + c.map(function (v) { return ('0' + Math.round(v * (1 - (shade || 0))).toString(16)).slice(-2); }).join(''); }
+function appColours() {
+  if (!IN_APP) return;
+  const page = solidColour(getComputedStyle(document.body).backgroundColor);
+  const nav = document.querySelector('.tabs');
+  const phone = nav.getBoundingClientRect().width > window.innerWidth * 0.9;           // bottom bar (not the laptop sidebar)
+  const sheet = sheetOpen();
+  const bottom = sheet ? solidColour(getComputedStyle($('sheet')).backgroundColor) : phone ? solidColour(getComputedStyle(nav).backgroundColor) : page;
+  APP.colours(hexColour(page, sheet ? 0.42 : 0), hexColour(bottom), isDark());
+}
+
+// ---------- "Set up the app": everything the phone has to allow, in one place ----------
+function appRowHTML(done, title, text, button) {
+  return '<div class="rch aps"><span class="aps-i' + (done ? ' ok' : '') + '">' + (done ? '✓' : '') + '</span><div class="rch-t"><b>' + title + '</b><span>' + text + '</span></div>' + (button || '') + '</div>';
+}
+function appSetupHTML() {
+  function btn(action, label, main) { return '<button class="btn small' + (main ? ' primary' : '') + '" data-action="' + action + '">' + label + '</button>'; }
+  return '<h3>Set up the app</h3><p class="small">Do these once. You can come back here any time: your picture (top right), then App set-up.</p><div class="aps-list">' +
+    appRowHTML(sync.signedIn, 'Google sign-in', sync.signedIn ? 'Signed in' + (sync.email ? ' as ' + esc(sync.email) : '') : 'Brings in everything from the website and keeps both the same.', sync.signedIn ? '' : btn('syncsignin', 'Sign in', true)) +
+    appRowHTML(appInfo.notify, 'Notifications', appInfo.notify ? 'Reminders ring even when the app is closed.' : 'So reminders ring even when the app is closed.', appInfo.notify ? btn('ptestnote', 'Test') : btn('appnotify', 'Allow', true)) +
+    appRowHTML(appInfo.usage, 'Phone tracking', appInfo.usage ? 'On. See ColorTracker → Phone.' : 'See which app you opened, exactly when and for how long. Stays on this phone.', appInfo.usage ? btn('phopen', 'Open') : btn('phallow', 'Turn on', true)) +
+    '</div><p class="label">Home-screen widgets</p>' + (appInfo.pin
+      ? '<div class="aps-w">' + btn('appwidget" data-w="day', '😄 Two-tap day') + btn('appwidget" data-w="tasks', '✓ Today\'s tasks') + btn('appwidget" data-w="year', '🟩 Year of days') + '</div>'
+      : '<p class="small">Hold an empty spot on your home screen → Widgets → TaskStack.</p>') +
+    '<p class="small">App ' + esc(appInfo.app) + ' · pages v' + esc(appInfo.web) + '. New features arrive by themselves when you\'re online.</p>' +
+    '<div class="row"><button class="btn" data-action="close">Close</button></div>';
+}
+function openAppSetup() { openSheet({ type: 'appsetup' }, appSetupHTML()); }
+function refreshAppSetup() { if (sheetCtx && sheetCtx.type === 'appsetup') refreshSheet(appSetupHTML()); }
+actions.appsetup = function () { readAppInfo(); openAppSetup(); };
+actions.appnotify = function () { APP.askNotify(); };
+actions.appwidget = function (el) { APP.addWidget(el.dataset.w); };
+actions.phopen = function () { closeSheet(); setTimeout(function () { doShortcut('phone'); }, 350); };
+
+// ---------- app → page ----------
+window.appEvent = function (name, data) {
+  if (name === 'launch') appLaunches();
+  else if (name === 'actions') appQueue();
+  else if (name === 'speech') appSpeechEvent(JSON.parse(data));
+  else if (name === 'phone') { readAppInfo(); phoneNews(); }
+  else if (name === 'info') {
+    readAppInfo();
+    refreshAppSetup();
+    if (typeof refreshRemSheet === 'function') refreshRemSheet();
+    if (sheetCtx && sheetCtx.type === 'task') refreshTaskSheet();
+  }
+};
+function startApp() {                      // last line of main.js
+  if (!IN_APP) return;
+  document.documentElement.classList.add('in-app');
+  appReady = true;
+  appQueue();
+  appPush();
+  appColours();
+  APP.ready();
+  appLaunches();
+  phoneNews();
+  new MutationObserver(function () { setTimeout(appColours, 30); }).observe($('sheetWrap'), { attributes: true, attributeFilter: ['class', 'hidden'] });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') appPush(); else appQueue(); });
+  setInterval(function () { if (document.visibilityState === 'visible') appPush(); }, 5 * MIN);     // the 60-day / 14-day windows move on
+  if (!state.ui.appHello && !sheetOpen()) {
+    state.ui.appHello = true;
+    save();
+    setTimeout(function () { if (!sheetOpen()) openAppSetup(); }, 700);
+  }
+}

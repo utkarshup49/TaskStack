@@ -173,6 +173,11 @@ function profileHTML() {
     '<div class="row"><button class="btn" data-action="close">Close</button></div>';
 }
 function installTipHTML() {
+  if (IN_APP) return '<p class="label">This app</p><button class="btn prem" data-action="appsetup"><span>App set-up: sign-in, notifications, phone tracking, widgets</span></button>';
+  if (/Android/.test(navigator.userAgent)) {
+    return '<p class="label">Android app</p><p class="small">Has home-screen widgets, reminders that ring when it\'s closed, and phone tracking (which app, when, how long).</p>' +
+      '<div class="row"><a class="btn small primary" href="' + APP_DOWNLOAD + '">Download the app</a></div>';
+  }
   const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   if (standalone) return '';
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -260,18 +265,10 @@ function applySections() {
 }
 
 // ---------- data ----------
-function downloadFile(name, text, type) {
-  const blob = new Blob([text], { type: type });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-}
+function downloadFile(name, text, type) { saveBlob(name, new Blob([text], { type: type })); }      // saveBlob: app.js
 actions.pexport = function () {
   downloadFile('taskstack-backup-' + dayKey() + '.json', JSON.stringify(state), 'application/json');
-  toast('Backup downloaded. Restore it from here on any device.');
+  if (!IN_APP) toast('Backup downloaded. Restore it from here on any device.');
 };
 actions.pcsv = function () {
   function cell(v) { v = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
@@ -282,7 +279,7 @@ actions.pcsv = function () {
       t.done ? 'yes' : 'no', t.doneAt ? new Date(t.doneAt).toISOString() : '', t.est || '', focusMinutes(t.id) || '', t.someday ? 'yes' : '', t.tags.join(' '), t.notes]);
   });
   downloadFile('taskstack-tasks-' + dayKey() + '.csv', rows.map(function (r) { return r.map(cell).join(','); }).join('\n'), 'text/csv');
-  toast('Tasks downloaded as a CSV (opens in Excel or Google Sheets).');
+  if (!IN_APP) toast('Tasks downloaded as a CSV (opens in Excel or Google Sheets).');
 };
 actions.pimport = function () { $('importFile').click(); };
 $('sheet').addEventListener('change', function (e) {

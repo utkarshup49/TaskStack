@@ -146,6 +146,8 @@ const SETTING_DEFAULTS = {
   defaultList: 'personal',
   profileName: '',
   hiddenTabs: [],        // sections switched off in the profile
+  phoneApps: {},         // Android app: package name → activity id for ColorTracker, or 'none'
+  phoneMin: 5,           // Android app: phone use shorter than this isn't painted
   nudges: false,         // morning "plan your day" / evening "wrap up" notifications
   // ColorTracker stats (v0.10)
   sleepNeed: 7.5,        // hours a night (sleep debt, scores)
@@ -313,6 +315,7 @@ function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
   catch (e) { storageOk = false; const n = $('storeNote'); if (n) n.hidden = false; }
   if (typeof syncSoon === 'function') syncSoon();   // sync.js: push the change to Google Drive shortly
+  if (typeof appSoon === 'function') appSoon();     // app.js: Android app only (reminders, widgets)
 }
 
 let state = load();

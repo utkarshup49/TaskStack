@@ -14,8 +14,8 @@
      in the same sheet, marked "missed".
    - What already fired is remembered on this device only
      (localStorage "taskstack.fired"), so each device reminds you once.
-   Limits: a closed app can't remind you. That needs a small server
-   (Telegram bot / web push), which is the next step.
+   Limits: a closed website can't remind you. The Android app can (it sets
+   real alarms, see app.js), and so can Telegram (telegram.js).
    ========================================================= */
 
 const BELL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>';
@@ -90,11 +90,13 @@ function checkReminders() {
   if (typeof ctGapNudge === 'function') ctGapNudge();
   fired.last = to;
   saveFired();
-  if (due.length) announceReminders(due);
+  // In the Android app the phone itself rang for anything that came while you were away (Reminders.kt).
+  const show = !IN_APP ? due : document.visibilityState !== 'visible' ? [] : due.filter(function (x) { return !x.missed || !appInfo.notify; });
+  if (show.length) announceReminders(show);
 }
 // Optional daily nudges (Profile → Reminders): plan your day at 8 am, wrap up at 9 pm.
 function checkNudges(from, to) {
-  if (!state.settings.nudges) return;
+  if (!state.settings.nudges || IN_APP) return;       // the app sends these itself (app.js)
   const today = midnight(to);
   [['plan', 8, 'Plan your day', 'Two minutes: pick today\'s tasks and your top 3.'],
    ['wrap', 21, 'Wrap up the day', 'Move what\'s left, and note how today went.']].forEach(function (n) {
@@ -127,6 +129,7 @@ function announceReminders(list) {
 }
 // A phone / PC notification. With a service worker it can carry Done / Snooze buttons (Android, Windows).
 function showNote(title, body, tag, data, buttons) {
+  if (IN_APP) { APP.note(title, body, tag); return; }
   try {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     const opts = { body: body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: tag, data: data || {}, renotify: true };
@@ -228,6 +231,7 @@ if (navigator.serviceWorker) {
 
 // ---------- the Reminders part of the task sheet ----------
 function notifyStateHTML() {
+  if (IN_APP) return appInfo.notify ? '' : '<button class="btn small" data-action="allownotify">' + BELL_SVG + ' Allow notifications</button>';
   if (!('Notification' in window)) {
     return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
       ? '<p class="small">On iPad: add TaskStack to your Home Screen (Share → Add to Home Screen) and open it from there to get notifications. Until then reminders pop up inside the app.</p>'
@@ -263,6 +267,7 @@ function remindersHTML(t, nolabel) {
   return html;
 }
 function askNotify() {
+  if (IN_APP) { if (!appInfo.notify && !state.ui.askedNotify) { state.ui.askedNotify = true; save(); APP.askNotify(); } return; }
   try {
     if (!('Notification' in window) || Notification.permission !== 'default') return;
     state.ui.askedNotify = true;
@@ -270,7 +275,7 @@ function askNotify() {
     Notification.requestPermission().then(function () { if (sheetCtx && sheetCtx.type === 'task') refreshTaskSheet(); });
   } catch (e) {}
 }
-actions.allownotify = function () { askNotify(); };
+actions.allownotify = function () { if (IN_APP) APP.askNotify(); else askNotify(); };
 actions.radd = function (el) {
   const t = sheetTask();
   if (!t) return;

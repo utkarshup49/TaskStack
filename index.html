@@ -2,6 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+// Google sign-in started in the Android app ends here, in the phone's browser: hand the answer back to the app.
+// (state=appt... = the browser gives it straight to the app; state=appc... = through a link only our app can open)
+(function () {
+  var h = location.hash.slice(1);
+  if (window.TaskStackNative || !/(^|&)state=app[tc]/.test(h)) return;
+  var link = /(^|&)state=appt/.test(h) ? 'taskstack://auth?' + h : 'intent://auth?' + h + '#Intent;scheme=taskstack;package=io.github.utkarshup49.taskstack;end';
+  window.stop();
+  document.documentElement.innerHTML = '<head><meta name="viewport" content="width=device-width, initial-scale=1"><title>TaskStack</title></head>' +
+    '<body style="margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:18px;font:16px system-ui,sans-serif;background:#0e1014;color:#eceef2;text-align:center">' +
+    '<p style="margin:0">Almost done</p><a id="back" style="padding:15px 28px;border-radius:16px;background:#38bdf8;color:#0e1014;font-weight:600;text-decoration:none">Back to TaskStack</a></body>';
+  document.getElementById('back').href = link;
+  location.href = link;
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TaskStack</title>
 <meta name="theme-color" content="#f3f4f1">
@@ -220,8 +235,10 @@
     <div class="seg ct-pages" role="group" aria-label="ColorTracker page">
       <button data-action="ctpage" data-p="paint" data-seg="1">🎨 Paint</button>
       <button data-action="ctpage" data-p="stats" data-seg="1">📊 Stats</button>
+      <button data-action="ctpage" data-p="phone" data-seg="1" id="ctPhoneBtn" hidden>📱 Phone</button>
     </div>
     <div class="ctstats" id="ctStats" hidden></div>
+    <div class="ph" id="ctPhone" hidden></div>
     <div class="ct" id="ctPaintWrap">
       <div class="ct-main">
         <div class="ct-top">
@@ -268,6 +285,7 @@
         </div>
         <div class="ct-grid" id="ctGrid" aria-label="Hours of the day. Turn on the pen, then drag to paint."></div>
         <p class="small">Each block is one hour; time runs left to right. Pick a colour, tap <b>Pen</b>, then drag. The pen turns off when you lift your finger, and new paint never covers what's already logged. With the pen off, tap a coloured block to stretch, lock, recolour or delete it.</p>
+        <div id="ctPhoneTip"></div>
         <div class="daycard" id="ctDayCard" hidden></div>
       </div>
       <div class="ct-side">
@@ -343,6 +361,7 @@
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="js/core.js"></script>
+<script src="js/app.js"></script>
 <script src="js/repeat.js"></script>
 <script src="js/lists.js"></script>
 <script src="js/remind.js"></script>
@@ -360,6 +379,7 @@
 <script src="js/ctcharts.js"></script>
 <script src="js/ctlog.js"></script>
 <script src="js/ctexport.js"></script>
+<script src="js/phone.js"></script>
 <script src="js/notes.js"></script>
 <script src="js/plan.js"></script>
 <script src="js/days.js"></script>
