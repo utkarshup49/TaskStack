@@ -280,7 +280,37 @@ function paletteItems(q) {
       items.push({ label: (done ? 'Untick today: ' : 'Tick today: ') + h.name, hint: 'Habit', run: function () { showView('habits'); tickHabit(h.id, dayKey()); } });
     });
   }
-  return items.slice(0, 12);
+  if (ql.length >= 2) searchWritten(ql).forEach(function (x) { items.push(x); });
+  return items.slice(0, ql ? 24 : 12);
+}
+// Notes, days and the Library, newest first.
+function searchWritten(ql) {
+  const out = [];
+  function snip(text) {                              // the words around the match
+    const i = text.toLowerCase().indexOf(ql);
+    let from = Math.max(0, i - 24);
+    if (from) { const sp = text.indexOf(' ', from); if (sp !== -1 && sp < i) from = sp + 1; }      // start at a whole word
+    return (from ? '…' : '') + text.slice(from, i + ql.length + 40).replace(/\s+/g, ' ').trim();
+  }
+  const has = function (text) { return (text || '').toLowerCase().indexOf(ql) !== -1; };
+  liveLibrary().filter(function (x) { return has(x.title) || has(x.note); }).slice(0, 5).forEach(function (x) {
+    const k = LIB_KINDS.find(function (l) { return l.id === x.kind; });
+    out.push({ label: x.title, hint: 'Library · ' + (k ? k.name : ''), run: function () { dyPage = 'library'; showView('days'); openLibSheet(x); } });
+  });
+  state.days.filter(function (d) { return !d.deleted && DAY_KEY_RE.test(d.id) && has(d.main); }).sort(function (a, b) { return a.id < b.id ? 1 : -1; }).slice(0, 5).forEach(function (d) {
+    out.push({ label: d.main, hint: 'Day · ' + ctDate(keyToMs(d.id)), run: function () { showView('days'); openDaySheet(d.id); } });
+  });
+  const notes = [];
+  liveNotebooks().forEach(function (nb) {
+    (nb.type === 'page' ? [null] : writtenDays(nb.id)).forEach(function (day) {
+      const text = noteText(nb.id, day);
+      if (has(text)) notes.push({ nb: nb, day: day, text: text });
+    });
+  });
+  notes.sort(function (a, b) { return (b.day || '9') < (a.day || '9') ? -1 : 1; }).slice(0, 6).forEach(function (n) {
+    out.push({ label: snip(n.text), hint: n.nb.name + (n.day ? ' · ' + ctDate(keyToMs(n.day)) : ''), run: function () { actions.noteopen({ dataset: { nb: n.nb.id, day: n.day || '' } }); } });
+  });
+  return out;
 }
 function renderPalette() {
   palItems = paletteItems($('paletteInput').value);
@@ -413,7 +443,7 @@ function doShortcut(what, extra) {
   else if (what === 'log') { showView('colortracker'); setTimeout(function () { actions.ctgaps(); }, 300); }
   else if (what === 'focus') { showView('focus'); if (!state.timer.running) { if (state.timer.mode !== 'focus') setMode('focus'); startPause(); } }
   else if (what === 'timer') showView('focus');
-  else if (what === 'tasks') showView('tasks');
+  else if (what === 'tasks' || what === 'habits') showView(what);
   else if (what === 'paint') { showView('colortracker'); setCtPage('paint'); }
   else if (what === 'phone') { showView('colortracker'); if (IN_APP) setCtPage('phone'); }
   else if (what === 'task') { if (findTask(extra)) { showView('tasks'); openTask(extra); } }
@@ -446,6 +476,6 @@ setInterval(function () { if (!sheetOpen()) renderPlanBits(); }, 5 * 60000);
 if ('serviceWorker' in navigator && !IN_APP) {       // the app has its own copy of the files
   try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
 }
-startApp();
 freshNote();
 renderPlanBits();
+startApp();

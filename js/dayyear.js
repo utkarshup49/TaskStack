@@ -58,7 +58,8 @@ function yearGridHTML(back) {
     '<div class="dy-grid' + (dyHit ? ' lit' : '') + '">' + cells + '</div>' +
     '<ul class="dy-legend">' + MOODS.map(function (m, i) {
       return '<li><i style="background:var(--mood' + (i + 1) + ')"></i>' + DAY_MOOD_NAMES[i] + ' <b>' + counts[i] + '</b></li>';
-    }).join('') + '<li><i class="dot"></i>Not rated, but something was logged</li></ul>' + dyActStatsHTML(byDay) + '</div>';
+    }).join('') + '<li><i class="dot"></i>Not rated, but something was logged</li></ul>' +
+    '<button class="btn" data-action="yearwrap" data-y="' + year + '">✨ Your ' + year + ', every section</button>' + dyActStatsHTML(byDay) + '</div>';
 }
 // Each activity: how many days, and the average mood of the rated ones.
 function dyActStatsHTML(byDay) {
