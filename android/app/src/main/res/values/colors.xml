@@ -1,0 +1,7 @@
+<resources>
+    <color name="bg">#F3F4F1</color><color name="surface">#FFFFFF</color><color name="surface2">#F1F2EE</color>
+    <color name="ink">#15171C</color><color name="muted">#61666F</color><color name="line">#DCDED8</color>
+    <color name="empty">#E6E8E1</color><color name="days">#E11D62</color><color name="tasks">#0369A1</color><color name="danger">#DC2626</color>
+    <color name="mood1">#DC2626</color><color name="mood2">#F97316</color><color name="mood3">#FACC15</color><color name="mood4">#22C55E</color><color name="mood5">#0EA5E9</color>
+    <color name="icon_bg">#15171C</color>
+</resources>

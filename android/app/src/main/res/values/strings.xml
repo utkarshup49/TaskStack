@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">TaskStack</string>
+    <string name="w_day">Two-tap day</string>
+    <string name="w_day_info">Tap how today was, then what you did</string>
+    <string name="w_tasks">Today\'s tasks</string>
+    <string name="w_tasks_info">See today\'s tasks, tick them, add one</string>
+    <string name="w_year">Year of days</string>
+    <string name="w_year_info">One coloured square for every day this year</string>
+    <string name="s_add">Add a task</string>
+    <string name="s_day">Rate today</string>
+    <string name="s_focus">Start focus</string>
+    <string name="s_phone">Phone time</string>
+</resources>

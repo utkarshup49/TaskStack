@@ -1,0 +1,14 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="day" android:enabled="true" android:shortcutShortLabel="@string/s_day" android:icon="@drawable/sc_day">
+        <intent android:action="taskstack.do.day" android:targetPackage="io.github.utkarshup49.taskstack" android:targetClass="io.github.utkarshup49.taskstack.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="add" android:enabled="true" android:shortcutShortLabel="@string/s_add" android:icon="@drawable/sc_add">
+        <intent android:action="taskstack.do.add" android:targetPackage="io.github.utkarshup49.taskstack" android:targetClass="io.github.utkarshup49.taskstack.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="focus" android:enabled="true" android:shortcutShortLabel="@string/s_focus" android:icon="@drawable/sc_focus">
+        <intent android:action="taskstack.do.focus" android:targetPackage="io.github.utkarshup49.taskstack" android:targetClass="io.github.utkarshup49.taskstack.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="phone" android:enabled="true" android:shortcutShortLabel="@string/s_phone" android:icon="@drawable/sc_phone">
+        <intent android:action="taskstack.do.phone" android:targetPackage="io.github.utkarshup49.taskstack" android:targetClass="io.github.utkarshup49.taskstack.MainActivity" />
+    </shortcut>
+</shortcuts>
