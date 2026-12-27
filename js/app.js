@@ -166,21 +166,48 @@ function appSignIn(mode) {
 }
 function appBrowserSignIn(mode) {
   if (mode === 'silent' && !appInfo.authTab) { setSyncStatus('reconnect'); return; }
-  sync.nonce = (appInfo.authTab ? 'appt' : 'appc') + uid() + uid();       // index.html looks at the first letters
+  const nonce = (appInfo.authTab ? 'appt' : 'appc') + uid() + uid();       // index.html looks at the first letters
+  sync.asked = appAsked().concat({ n: nonce, at: now() }).slice(-5);
   saveSync();
   appStamp();
   appKeep();                                    // Android may close the app while you're in the browser
-  APP.signIn(googleURL(mode, sync.nonce));
+  APP.signIn(googleURL(mode, nonce));
 }
+// Sign-ins started in the last 30 minutes and not answered yet. Only an answer to one of these is accepted.
+function appAsked() { return (sync.asked || []).filter(function (x) { return now() - x.at < 30 * MIN; }); }
+let appAnswers = 0;             // how many real answers came in
 function appGoogleReply(query, native) {
   const p = new URLSearchParams(query);
-  if (native && p.get('error') === 'unavailable') { appBrowserSignIn(sync.authMode || 'tap'); return; }
-  if (!native && !p.get('state')) p.set('state', sync.nonce || '');       // closed the browser: there's only an error
-  if (!native && p.get('access_token') && new URLSearchParams(query).get('state') !== sync.nonce) { toast('That sign-in didn\'t match this app. Please try again.'); return; }
-  if (!takeGoogleReply(p, native)) return;
+  if (native) {
+    if (p.get('error') === 'unavailable') appBrowserSignIn(sync.authMode || 'tap');
+    else appAnswered(p, true);
+    return;
+  }
+  const id = p.get('state');
+  if (!id) {
+    // "The browser was closed." With many browsers Android says this even when the sign-in worked, just BEFORE it
+    // delivers the real answer. So wait a moment, and only believe it if nothing else comes.
+    if (!appAsked().length) return;              // already answered
+    const before = appAnswers;
+    setTimeout(function () { if (appAnswers === before) appAnswered(p, true); }, 2500);
+    return;
+  }
+  if (!appAsked().some(function (x) { return x.n === id; })) {
+    if (sync.answered !== id) toast('That sign-in was too old or not started here. Tap Sign in again.');      // the same answer twice: fine
+    return;
+  }
+  sync.asked = appAsked().filter(function (x) { return x.n !== id; });
+  sync.answered = id;
+  appAnswers++;
+  appAnswered(p, true);                         // checked just above
+}
+function appAnswered(p, checked) {
+  if (!takeGoogleReply(p, checked)) return;
   showSyncNotice();
   if (sync.signedIn && tokenOk()) syncNow(false);
   else setSyncStatus(sync.signedIn ? 'reconnect' : 'off');
+  appStamp();
+  appKeep();
   refreshAppSetup();
 }
 
@@ -313,7 +340,7 @@ function appRestore() {
   try { k = JSON.parse(APP.kept() || 'null'); } catch (e) {}
   if (!k || !k.state || k.at <= (Number(localStorage.getItem(APP_SAVED)) || 0)) return;
   state = normalize(mergeState(state, normalize(k.state)));
-  if (k.sync && (k.sync.signedIn || k.sync.nonce) && !sync.signedIn) { sync = k.sync; saveSync(); }
+  if (k.sync && (k.sync.signedIn || (k.sync.asked || []).length) && !sync.signedIn) { sync = k.sync; saveSync(); }
   save();
   renderAll();
 }
