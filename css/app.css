@@ -2181,3 +2181,36 @@ button.ct-day:hover { background: color-mix(in srgb, var(--accent) 8%, transpare
   .dy-mon { grid-column: 1; grid-row: calc(var(--m) + 2); text-align: left; align-self: center; font-size: 11.5px; }
   .dy-num { grid-column: calc(var(--d) + 1); grid-row: 1; text-align: center; padding: 0; }
 }
+
+/* Library: films, shows, books, games */
+.lib-page { display: flex; flex-direction: column; gap: 12px; }
+.lib-shelves { display: flex; flex-direction: column; gap: 12px; }
+.days-wrap .lib-shelf { padding: 12px 8px 8px; gap: 4px; }
+.days-wrap .lib-shelf h3 { padding: 0 8px; font-size: 16px; }
+.lib-shelf h3 small { font-family: var(--mono); font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.lib-shelf ul { list-style: none; margin: 0; padding: 0; }
+.lib-shelf li { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
+.lib-shelf li + li { border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.lib-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 8px; border: none; background: none; text-align: left; border-radius: 10px; }
+.lib-ic { font-size: 22px; line-height: 1; }
+.lib-t { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lib-t b { font-size: 14.5px; font-weight: 500; overflow-wrap: anywhere; }
+.lib-t small { font-size: 12px; color: var(--muted); }
+.btn.lib-on { background: color-mix(in srgb, var(--good) 16%, var(--surface)); border-color: var(--good); color: var(--good); }
+.lib-day { display: flex; flex-wrap: wrap; gap: 6px; }
+.lib-chip { position: relative; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; text-align: left; }
+.sheet label.lib-chip { display: inline-flex; margin: 0; }
+.lib-chip small { color: var(--mood2); }
+.lib-chip.add { border-style: dashed; color: var(--accent); font-weight: 600; cursor: pointer; }
+.lib-chip button { border: none; background: none; padding: 4px; margin-right: -6px; font-size: 16px; line-height: 1; color: var(--muted); }
+.lib-chip input[type="date"] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.lib-chip input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.lib-stars { display: flex; gap: 2px; justify-content: center; }
+.lib-stars button { width: 48px; height: 44px; border: none; background: none; font-size: 30px; line-height: 1; padding: 0; color: color-mix(in srgb, var(--ink) 18%, transparent); transition: transform 0.15s var(--spring); }
+.lib-stars button.on { color: var(--mood2); }
+.lib-stars button:active { transform: scale(1.2); }
+#libNote { min-height: 70px; padding: 10px 12px; }
+@media (min-width: 1100px) {
+  .lib-page { max-width: 1100px; width: 100%; margin: 0 auto; }
+  .lib-shelves { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+}
