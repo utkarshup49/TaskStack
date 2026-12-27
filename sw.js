@@ -21,7 +21,7 @@ const FILES = [
   './js/ctview.js', './js/ctcharts.js',
   './js/ctlog.js', './js/ctexport.js', './js/phone.js', './js/health.js',
   './js/notes.js', './js/plan.js',
-  './js/days.js', './js/dayyear.js', './js/library.js', './js/memories.js',
+  './js/days.js', './js/dayyear.js', './js/library.js', './js/memories.js', './js/fresh.js', './js/yearwrap.js',
   './js/profile.js', './js/telegram.js', './js/navbar.js',
   './js/sync.js',
   './js/main.js',

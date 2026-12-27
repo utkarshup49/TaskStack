@@ -241,6 +241,8 @@ function paletteItems(q) {
     { label: 'Paint in ColorTracker', hint: 'Pen on', run: function () { showView('colortracker'); ctSel = null; ctMode = 'paint'; renderColor(); } },
     { label: 'Rate today', hint: 'Two taps', run: function () { dySel = null; dyPage = 'home'; showView('days'); } },
     { label: 'Year of days', hint: 'Mood grid', run: function () { dyPage = 'year'; showView('days'); } },
+    { label: 'Your ' + ywDefault(), hint: 'The year, every section', run: function () { openYearWrap(); } },
+    { label: 'Start fresh', hint: 'Sort out late tasks', run: function () { showView('tasks'); actions.fresh(); } },
     { label: 'Library', hint: 'Movies, shows, books, games', run: function () { dyPage = 'library'; showView('days'); } },
     { label: 'Plan my day', hint: 'Top 3, estimates', run: function () { showView('tasks'); actions.planday(); } },
     { label: 'Wrap up the day', hint: 'Evening', run: function () { showView('tasks'); actions.wrapday(); } },
@@ -445,3 +447,5 @@ if ('serviceWorker' in navigator && !IN_APP) {       // the app has its own copy
   try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
 }
 startApp();
+freshNote();
+renderPlanBits();
