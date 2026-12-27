@@ -39,9 +39,27 @@ function fmtMins(m) { return fmtDur(Math.max(0, Math.round(m)) * MIN); }
 function fmtSigned(m) { return (m >= 0 ? '+' : '−') + fmtMins(Math.abs(m)); }
 
 // Painted time as non-overlapping pieces (fast; earlier block wins an overlap), with each piece's kind.
+// While something big is drawn (Stats, the day card, the year), every block is kept sorted in ctIndex, so a day
+// is found at once instead of by going through all blocks again. Nothing may change a block inside withCtIndex().
+let ctIndex = null;              // { list, longest }
+function ctInOrder(a, b) { return a.start - b.start || b.updatedAt - a.updatedAt; }
+function withCtIndex(fn) {
+  if (ctIndex) return fn();
+  const list = liveRanges().sort(ctInOrder);
+  ctIndex = { list: list, longest: list.reduce(function (m, r) { return Math.max(m, r.end - r.start); }, 0) };
+  try { return fn(); } finally { ctIndex = null; }
+}
+function ctBetween(from, to) {
+  if (!ctIndex) return liveRanges().filter(function (r) { return r.start < to && r.end > from; }).sort(ctInOrder);
+  const list = ctIndex.list, first = from - ctIndex.longest;
+  let lo = 0, hi = list.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid].start < first) lo = mid + 1; else hi = mid; }
+  const out = [];
+  for (let i = lo; i < list.length && list[i].start < to; i++) if (list[i].end > from) out.push(list[i]);
+  return out;
+}
 function ctSegs(from, to) {
-  const rs = liveRanges().filter(function (r) { return r.start < to && r.end > from; })
-    .sort(function (a, b) { return a.start - b.start || b.updatedAt - a.updatedAt; });
+  const rs = ctBetween(from, to);
   const out = [];
   let cur = from;
   rs.forEach(function (r) {
@@ -155,20 +173,18 @@ function sleepNeed() { return (state.settings.sleepNeed || 7.5) * 60; }
 // Sleep Regularity: the chance you're in the same state (asleep / awake) at two moments 24 h apart.
 // Sampled every 10 minutes; moments with nothing painted are skipped.
 function sleepRegularity(from, to) {
-  const rs = liveRanges().filter(function (r) { return r.end > from && r.start < to; }).sort(function (a, b) { return a.start - b.start; });
-  function stateAt(t) {
-    for (let i = 0; i < rs.length; i++) {
-      if (rs[i].start > t) break;
-      if (rs[i].end > t) return isSleepCat(rs[i].cat) ? 1 : 0;
-    }
-    return -1;
-  }
+  const step = 10 * MIN, perDay = DAY / step;
+  const n = Math.max(0, Math.ceil((to - from) / step));
+  const asleep = new Int8Array(n).fill(-1);                 // one slot per 10 minutes: -1 nothing, 0 awake, 1 asleep
+  liveRanges().filter(function (r) { return r.end > from && r.start < to; }).sort(function (a, b) { return a.start - b.start; }).forEach(function (r) {
+    const v = isSleepCat(r.cat) ? 1 : 0;
+    for (let i = Math.max(0, Math.ceil((r.start - from) / step)); i < n && from + i * step < r.end; i++) if (asleep[i] === -1) asleep[i] = v;
+  });
   let same = 0, total = 0;
-  for (let t = from; t + DAY < to; t += 10 * MIN) {
-    const a = stateAt(t), b = stateAt(t + DAY);
-    if (a < 0 || b < 0) continue;
+  for (let i = 0; i + perDay < n; i++) {
+    if (asleep[i] < 0 || asleep[i + perDay] < 0) continue;
     total++;
-    if (a === b) same++;
+    if (asleep[i] === asleep[i + perDay]) same++;
   }
   return total >= 144 ? Math.round(same / total * 100) : null;      // needs about a day of pairs
 }

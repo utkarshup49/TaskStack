@@ -209,7 +209,8 @@ function loggingStreak() {
   if (today >= 0.8 * (now() - midnight(now()))) n++;
   return n;
 }
-function renderCtDayCard() {
+function renderCtDayCard() { return withCtIndex(function () { return renderCtDayCardNow(); }); }
+function renderCtDayCardNow() {
   const el = $('ctDayCard');
   if (!el || !ctDay) return;
   el.innerHTML = dayCardHTML();
@@ -327,7 +328,8 @@ renderColor = function () {
 };
 
 // ---------- the Stats page ----------
-function renderCtStats(force) {
+function renderCtStats(force) { return withCtIndex(function () { return renderCtStatsNow(force); }); }
+function renderCtStatsNow(force) {
   const range = ctRange();
   const key = ctDataKey() + '|' + (state.ui.ctRange || '30') + '|' + ctTab;
   if (!force && key === ctStatsKey && now() - ctStatsAt < 5 * 60000) return;
@@ -672,7 +674,15 @@ function trendsHTML(T) {
 }
 
 // ---------- 56: records (all time) ----------
+// Goes through everything ever painted, so the answer is kept until something changes (or the day does).
+let ctRecCache = { key: '', rec: [] };
 function allTimeRecords() {
+  const key = ctDataKey() + '|' + dayKey();
+  if (ctRecCache.key !== key) ctRecCache = { key: key, rec: findRecords() };
+  return ctRecCache.rec;
+}
+function findRecords() { return withCtIndex(function () { return findRecordsNow(); }); }
+function findRecordsNow() {
   const first = liveRanges().reduce(function (m, x) { return Math.min(m, x.start); }, now());
   const days = buildDays(midnight(first), addDays(midnight(now()), 1)).filter(function (d) { return d.valid; });
   const nights = buildNights();
