@@ -25,7 +25,7 @@ function readAppInfo() { if (IN_APP) { try { appInfo = JSON.parse(APP.info()); }
 readAppInfo();
 
 // ---------- what the app needs to know: reminders, widgets, timer ----------
-function appSoon() {                       // called by save()
+function appSoon() {                       // called by save(); not while starting, or the check in appRestore() would always say "newer"
   if (!IN_APP || !appReady) return;
   clearTimeout(appPushTimer);
   appPushTimer = setTimeout(appPush, 500);
@@ -165,13 +165,15 @@ function appBrowserSignIn(mode) {
   if (mode === 'silent' && !appInfo.authTab) { setSyncStatus('reconnect'); return; }
   sync.nonce = (appInfo.authTab ? 'appt' : 'appc') + uid() + uid();       // index.html looks at the first letters
   saveSync();
+  appStamp();
+  appKeep();                                    // Android may close the app while you're in the browser
   APP.signIn(googleURL(mode, sync.nonce));
 }
 function appGoogleReply(query, native) {
   const p = new URLSearchParams(query);
   if (native && p.get('error') === 'unavailable') { appBrowserSignIn(sync.authMode || 'tap'); return; }
   if (!native && !p.get('state')) p.set('state', sync.nonce || '');       // closed the browser: there's only an error
-  if (!native && p.get('access_token') && new URLSearchParams(query).get('state') !== sync.nonce) return;
+  if (!native && p.get('access_token') && new URLSearchParams(query).get('state') !== sync.nonce) { toast('That sign-in didn\'t match this app. Please try again.'); return; }
   if (!takeGoogleReply(p, native)) return;
   showSyncNotice();
   if (sync.signedIn && tokenOk()) syncNow(false);
@@ -288,9 +290,33 @@ window.appEvent = function (name, data) {
     if (sheetCtx && sheetCtx.type === 'task') refreshTaskSheet();
   }
 };
+// ---------- a second copy, for when Android closes the app before the page has saved ----------
+const APP_SAVED = 'taskstack.savedAt';
+let appKeptText = '';
+function appStamp() { if (!appReady) return; try { localStorage.setItem(APP_SAVED, String(now())); } catch (e) {} }        // called by save(); not while starting, or the check in appRestore() would always say "newer"
+function appKeep() {
+  if (!appHas('keep')) return;
+  const at = Number(localStorage.getItem(APP_SAVED)) || 0;
+  const text = JSON.stringify({ at: at, state: state, sync: sync });
+  if (text === appKeptText) return;             // nothing changed since last time
+  APP.keep(text);
+  appKeptText = text;
+}
+// On start: is the second copy newer than the page's own? Then merge it in (the newest edit of each item wins).
+function appRestore() {
+  if (!appHas('kept')) return;
+  let k = null;
+  try { k = JSON.parse(APP.kept() || 'null'); } catch (e) {}
+  if (!k || !k.state || k.at <= (Number(localStorage.getItem(APP_SAVED)) || 0)) return;
+  state = normalize(mergeState(state, normalize(k.state)));
+  if (k.sync && (k.sync.signedIn || k.sync.nonce) && !sync.signedIn) { sync = k.sync; saveSync(); }
+  save();
+  renderAll();
+}
 function startApp() {                      // last line of main.js
   if (!IN_APP) return;
   document.documentElement.classList.add('in-app');
+  appRestore();
   appReady = true;
   document.querySelector('#syncPrompt span').textContent = 'Sign in to bring in everything from the website and keep both the same.';
   if (!CSS.supports('color', 'color-mix(in srgb, red, blue)')) {
@@ -304,7 +330,7 @@ function startApp() {                      // last line of main.js
   appLaunches();
   phoneNews();
   new MutationObserver(function () { setTimeout(appColours, 30); }).observe($('sheetWrap'), { attributes: true, attributeFilter: ['class', 'hidden'] });
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') appPush(); else appQueue(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { appPush(); appKeep(); } else appQueue(); });
   setInterval(function () { if (document.visibilityState === 'visible') appPush(); }, 5 * MIN);     // the 60-day / 14-day windows move on
   if (!state.ui.appHello && !sheetOpen()) {
     state.ui.appHello = true;
