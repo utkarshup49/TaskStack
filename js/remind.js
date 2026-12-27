@@ -112,7 +112,7 @@ function checkNudges(from, to) {
 function announceReminders(list) {
   sound('chime');
   haptic([120, 60, 120]);
-  const away = document.visibilityState !== 'visible' || (document.hasFocus && !document.hasFocus());
+  const away = !IN_APP && (document.visibilityState !== 'visible' || (document.hasFocus && !document.hasFocus()));
   if (away) {
     list.slice(0, 3).forEach(function (x) {
       const t = findTask(x.taskId);
