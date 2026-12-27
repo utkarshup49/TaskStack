@@ -1,0 +1,8 @@
+INFO {'app': '1.0.1', 'code': 2, 'web': 41, 'sdk': 36, 'notify': True, 'exact': True, 'usage': False, 'health': 'ok', 'webview': '133.0.6943.137', 'authTab': False, 'pin': True, 'speech': True} undefined     versionName=133.0.6943.137
+    versionName=133.0.6943.137
+
+appt AUTO ['Signed in. Syncing with Google Drive…'] {'authMode': 'new', 'nonce': None, 'token': None, 'expiresAt': 1798386238502, 'signedIn': True, 'needsTap': False}
+FAIL sign-in appt  -> {'authMode': 'new', 'nonce': None, 'token': None, 'expiresAt': 1798386238502, 'signedIn': True, 'needsTap': False}
+appc AUTO ['Signed in. Syncing with Google Drive…'] {'authMode': 'new', 'nonce': None, 'token': None, 'expiresAt': 1798386251078, 'signedIn': True, 'needsTap': False}
+FAIL sign-in appc  -> {'authMode': 'new', 'nonce': None, 'token': None, 'expiresAt': 1798386251078, 'signedIn': True, 'needsTap': False}
+FAILED: ["FAIL sign-in appt  -> {'authMode': 'new', 'nonce': None, 'token': None, 'expiresAt': 1798386238502, 'signedIn': True, 'needsTap': False}", "FAIL sign-in appc  -> {'authMode': 'new', 'nonce': None, 'token': None, 'expiresAt': 1798386251078, 'signedIn': True, 'needsTap': False}"]
