@@ -14,7 +14,9 @@
 
 const APP = window.TaskStackNative || null;
 const IN_APP = !!APP;
-const APP_DOWNLOAD = 'https://github.com/utkarshup49/TaskStack/releases/latest/download/TaskStack.apk';
+// Where the website's "Download the app" button points ('' = no button). Once there is a GitHub release with the APK:
+// https://github.com/utkarshup49/TaskStack/releases/latest/download/TaskStack.apk
+const APP_DOWNLOAD = '';
 let appInfo = {};            // { app, web, notify, usage, authTab, pin, speech … }
 let appReady = false;        // everything has loaded and drawn
 let appPushTimer = 0;

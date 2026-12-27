@@ -161,7 +161,7 @@ function profileHTML() {
 }
 function installTipHTML() {
   if (IN_APP) return '<p class="label">This app</p><button class="btn prem" data-action="appsetup"><span>App set-up: sign-in, notifications, phone tracking, widgets</span></button>';
-  if (/Android/.test(navigator.userAgent)) {
+  if (APP_DOWNLOAD && /Android/.test(navigator.userAgent)) {
     return '<p class="label">Android app</p><p class="small">Has home-screen widgets, reminders that ring when it\'s closed, and phone tracking (which app, when, how long).</p>' +
       '<div class="row"><a class="btn small primary" href="' + APP_DOWNLOAD + '">Download the app</a></div>';
   }
