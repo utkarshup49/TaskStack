@@ -123,7 +123,7 @@ function renderTaskList() {
       'From before today · ' + overdue.length + '</button><button class="linkbtn" data-action="fresh">Start fresh</button></section>';
   } else if (overdue.length) {
     html += groupHTML('Overdue', '', sortByDay(overdue).sort(function (a, b) { return taskDate(a) - taskDate(b); }),
-      { cls: 'late', action: '<button class="linkbtn" data-action="movetoday">Move to today</button>' });
+      { cls: 'late', action: (overdue.length > 5 ? '<button class="linkbtn" data-action="showlate">Fold</button>' : '') + '<button class="linkbtn" data-action="movetoday">Move to today</button>' });
   }
   const todays = open.filter(function (t) { return dayOf(t) === null || dayOf(t) === today; });
   const isEvening = function (t) { return t.evening || (t.due !== null && t.hasTime && new Date(t.due).getHours() >= 18); };
