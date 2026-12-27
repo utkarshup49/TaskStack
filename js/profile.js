@@ -9,8 +9,13 @@
      delete), install tips, keyboard shortcuts, what's new
    ========================================================= */
 
-const APP_VERSION = '0.20';
+const APP_VERSION = '0.21';
 const WHATS_NEW = [
+  'New section, Days: tap how the day was, tap what you did, done. Add the main thing in one line if you like. Works on empty days too.',
+  'Your year in colours: tap "Two-tap day" to open it. Tap a square to open that day, or an activity to see only those days.',
+  'Library: movies, shows, books and games you\'re on, want next, or finished, with stars. They also show on the day itself.',
+  'Memories: a day from last month, last year or another one you wrote about, on the Days page.',
+  'Long-press the app icon for a "Rate today" shortcut.',
   'ColorTracker: staying up all night no longer splits your day. Up to 48 hours without sleep stays one day (titled with both dates); only after 48 hours is it cut at midnight.',
   'ColorTracker: tap the date to jump to any day. The month shows which days you painted.',
   'Every chart now answers back: tap it, slide a finger across it, or hover with the mouse to read the exact numbers (a sleep bar shows when you went to bed and woke up).',

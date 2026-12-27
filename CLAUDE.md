@@ -67,6 +67,10 @@ js/ctexport.js         Export my time log: last N days (1–365) as AI-ready tex
 js/notes.js            Notes (v0.16): notebooks (Daily = a page per date, Page = one long note), list / search / week view,
                        plain-text editor with a small markdown subset + read view, copy previous day, line → task, voice typing,
                        streaks, notes in the Calendar day card (calNotesHTML)
+js/days.js             Days (v0.21): two-tap day (mood + activities + main line), last-7-days strip, day sheet, edit activities
+js/dayyear.js          Days: the year grid (portrait on phones, landscape from 700px, CSS only) + activity highlight / average mood
+js/library.js          Days → Library: movies, shows, books, games (Now / Next / Done), linked to days
+js/memories.js         Days: the memories card
 js/plan.js             banner, Plan your day, Wrap up, Weekly review, Logbook, Countdowns, Templates,
                        day notes (state.days), completionsByDay()
 js/profile.js          avatar + profile sheet: stats, level/XP, goals, reminder settings, sections on/off,
@@ -85,7 +89,7 @@ manifest.webmanifest   install-as-app info
 `grep -ho "^function [A-Za-z0-9_]*\|^const [A-Za-z0-9_]*\|^let [A-Za-z0-9_]*" js/*.js | awk '{print $2}' | sort | uniq -d` (must print nothing),
 and give new CSS classes names no other section uses (check with grep first).
 Scripts are plain `<script>` tags sharing globals, loaded in this order:
-core, repeat, lists, remind, matrix, tasks, calendar, calplus, tasksplus, focus, habits, colortracker, kinds, ctstats, ctview, ctcharts, ctlog, ctexport, notes, plan, profile, telegram, navbar, sync, main. Top-level names must be unique across files.
+core, repeat, lists, remind, matrix, tasks, calendar, calplus, tasksplus, focus, habits, colortracker, kinds, ctstats, ctview, ctcharts, ctlog, ctexport, notes, plan, days, dayyear, library, memories, profile, telegram, navbar, sync, main. Top-level names must be unique across files.
 Click handlers are registered as `actions.<name> = function (el, e) {...}` and triggered by `data-action="<name>"`.
 
 ## Must-do on every change
@@ -149,7 +153,14 @@ Click handlers are registered as `actions.<name> = function (el, e) {...}` and t
   state.days, never in state.notes. Use `noteText(nb, day)` / `setNoteText(nb, day, text)`. Text is plain markdown: # / ## headings,
   - bullets, 1. numbers, - [ ] / - [x] boxes, > quote, ---, **bold**, *italic*, ~~strike~~, links. Days are normal midnight days.
   Settings (sync): calNotes (laptop day card, default on), calNotesPhone (phone day sheet, default off). Device ui: noteLast.
-- Phone bottom bar (v0.16): `ui.tabBar` = ordered section ids in the bar (default tasks, calendar, habits, colortracker; 2–6), the rest live
+- Days (v0.21): lives in `state.days` entries: `mood` 1-5 (shared with Wrap up), `did` [activity ids], `main` (one line), `note` (= Journal).
+  `state.dayActs` = { id, name, icon, order, lib: null | 'watch' | 'book' | 'game' }. `state.library` = { id, title, kind movie|show|book|game,
+  status next|now|done, rating 0-5, note, days [dayKey] }. Naming an item on a day ticks the matching activity (`libTickAct`).
+  Page state: `dyPage` home | year | library, `dySel`. Typed text goes through `dyPending` / `dyFlush()`: call `dyFlush()` before any redraw.
+  `dyFacts(k)` = what the app already knows about a day (tasks, habits, tracker), so nothing has to be typed twice.
+  Tone: Days must stay free of guilt: no overdue tasks, no broken streaks, no red counts. Memories skip days rated 1-2 and never quote the
+  Journal text of an unrated day. Mood colours are `--mood1..5` (red, orange, yellow, green, blue).
+- Phone bottom bar (v0.16): `ui.tabBar` = ordered section ids in the bar (default tasks, calendar, habits, colortracker, days; 2–6), the rest live
   in More. `ui.moreBtn === false` hides More (turned back on in Settings). Off = `settings.hiddenTabs` (hidden everywhere). 900px+ shows all.
 - ColorTracker stats (v0.10): category gets `kind, sub, value, listId, kindSure, kindSet`; range gets `note, worth (1/-1)`.
   `state.periods` = { id, name, start, end } (YYYY-MM-DD). Settings: sleepNeed, ctNudge, ctGoals, ctBedBy (late minutes: 1500 = 1 am),
@@ -185,7 +196,7 @@ Click handlers are registered as `actions.<name> = function (el, e) {...}` and t
 - Matrix on phones (under 600px): boxes stack in one column at full width, flat; `#matrixJump` bar on top; rows show the box dot (`.quad .boxbtn`). The 2 x 2 grid is for 600px+.
 - Layout: phone/tablet = bottom tabs; 900px+ = tabs become a left sidebar and the Matrix and ColorTracker fill the whole width (other views max 1400px).
 - Matrix: no add box on the page. Each box has its own + (shown on hover on a laptop, always on touch) that opens the add pop-up; tap a box title or ... to rename it.
-- One signature colour per section (`--c-tasks`, `--c-cal`, `--c-matrix`, `--c-focus`, `--c-break`, `--c-habits`, `--c-ct`, `--c-notes`); the active section sets `--accent`.
+- One signature colour per section (`--c-tasks`, `--c-cal`, `--c-matrix`, `--c-focus`, `--c-break`, `--c-habits`, `--c-ct`, `--c-notes`, `--c-days`); the active section sets `--accent`.
 - Quadrants: `--q1` red, `--q2` blue, `--q3` mustard, `--q4` slate. Keep every colour clearly different from the others, in light and dark mode (he dislikes colours that look alike).
 - Use colour tokens, never hard-coded hex in components.
 - Motion: 150–300 ms, springy, never blocks the next tap; respect reduced motion.
@@ -198,7 +209,7 @@ Click handlers are registered as `actions.<name> = function (el, e) {...}` and t
 - Times are stored exactly (to the minute), no 5/10-minute snapping.
 - New users start with 10 activities (`defaultCategories()` in core.js): Sleep, Work / Study, Essentials, Meals, Workout, Social, Leisure, Rest / Break, Time waste, One-off, each with its kind set. Specific ones (College, Office, projects) are the user's to add. Defaults carry `bornAt`; on a device's first sync, untouched + unpainted defaults are dropped if the account already has activities (sync.js `applyRemote`).
 - "One-off" activity (category `oneoff: true`, id `oneoff`, striped): for rare things. After painting it, a sheet asks "What was this?" and the name goes in `range.label`. Entries, totals (one line per name) and the grid show the name; One-off blocks never join their neighbours. Use `rangeName(r)` for display.
-- One continuous timeline; "Sleep to sleep" and "24-hour" are two views of it. Sleeps < 1 h apart merge. A sleep of at least `settings.napHours` (default 3.5 h, slider 0.5–6 h in ColorTracker Settings, syncs) starts a new day; shorter sleeps are naps (tagged "nap" in Entries) and never start a day, except when no big sleep is within 14 h: then the longest short sleep (≥ 1 h) in that stretch starts the day. A day longer than 36 h is split at midnight and marked estimated. The 24-hour view is always midnight to midnight.
+- One continuous timeline; "Sleep to sleep" and "24-hour" are two views of it. Sleeps < 1 h apart merge. A sleep of at least `settings.napHours` (default 3.5 h, slider 0.5–6 h in ColorTracker Settings, syncs) starts a new day; shorter sleeps are naps (tagged "nap" in Entries) and never start a day, except when no big sleep is within 14 h: then the longest short sleep (≥ 1 h) in that stretch starts the day. More than 48 h awake is split at midnight and marked estimated. The 24-hour view is always midnight to midnight.
 
 ## Roadmap (next, in order)
 1. ~~Repeating tasks~~ (done: repeat.js)
@@ -209,4 +220,7 @@ Click handlers are registered as `actions.<name> = function (el, e) {...}` and t
 6. ~~Weekly review, countdowns, morning plan~~ (done: plan.js). Still: snooze swipe, Google Calendar events (read-only)
 7. ~~Journal~~ (done: Notes, v0.16). Maybe later: photos, hashtags, reminders, export
 8. Teams / shared lists (a list file shared through Drive)
-9. Native Android / iPad apps via Capacitor (widgets, reliable notifications)
+9. Android app (next big step, Dec 2026): needed for home-screen widgets (Two-tap day first) and automatic phone tracking.
+   Phone tracking = UsageStatsManager.queryEvents (each app's open / close moments, so exact times), user switches on "Usage access" in Android
+   settings; Android keeps those events only a few days, so the app must copy them regularly. Google blocks its sign-in page inside a plain WebView,
+   so Drive sync needs native Google sign-in there. Phone tracking should fill ColorTracker by itself (e.g. Instagram → Time waste), editable.
