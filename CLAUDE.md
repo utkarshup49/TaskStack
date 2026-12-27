@@ -190,6 +190,8 @@ Click handlers are registered as `actions.<name> = function (el, e) {...}` and t
 - Widgets and notifications never change data themselves. They queue `{ type: done | snooze | mood | act | live | habit }`, and `appQueue()` applies it.
 - Every download goes through `saveBlob(name, blob)`; links open in the phone's browser; `Notification`, `serviceWorker` and speech don't exist there.
 - Phone use and health data stay on the phone. Only blocks painted into ColorTracker sync.
+- Sign-in: the browser can report "closed" before OR after it delivers the real answer, so `sync.asked` keeps every open request for 30 minutes and a bare
+  "closed" only counts if nothing follows within 2.5 s. An answer nobody asked for is never taken silently: it shows the account and asks (`appUnknownAnswer`).
 - Speed: use `withCtIndex(fn)` around anything that asks for many days of ColorTracker, and don't call `ctStats` for all time on start-up.
 
 ## Gestures he asked to remove (don't bring them back)
