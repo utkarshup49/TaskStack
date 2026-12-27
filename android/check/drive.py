@@ -85,13 +85,13 @@ def pin(w):
     if P not in front(): start()
     ev("APP.addWidget('%s')" % w); time.sleep(4); r = tap('Add to home screen|Add automatically|ADD AUTOMATICALLY', 3); print('PIN', w, r)
 def widgets():
-    for w in ['day', 'tasks', 'now', 'year']: pin(w)
+    for w in ['day', 'tasks', 'now', 'year', 'habits']: pin(w)
     sh('input keyevent 3'); time.sleep(3); shot('11-home')
     p = seek('m4'); shot('12-day'); p and sh('input tap %d %d' % p); time.sleep(3); shot('13-mood'); ok('mood tapped on the widget', p is not None)
-    tap('^a3$', 3); tap('^a0$', 3); shot('14-acts'); start(); time.sleep(2); e = ev("dayEntry(dayKey(now() - 4 * HOUR))"); ok('widget taps reach the page', isinstance(e, dict) and e.get('mood') == 4 and len(e.get('did', [])) == 2, e)
+    tap('a3', 3); tap('a0', 3); shot('14-acts'); start(); time.sleep(2); e = ev("dayEntry(dayKey(now() - 4 * HOUR))"); ok('widget taps reach the page', isinstance(e, dict) and e.get('mood') == 4 and len(e.get('did', [])) == 2, e)
     before = ev("liveTasks().filter(t => !t.done).length"); sh('input keyevent 3'); time.sleep(3); p = seek('tick'); shot('15-tasks'); p and sh('input tap %d %d' % p); time.sleep(3); shot('15-ticked'); ok('task ticked on the widget without opening the app', p is not None and P not in front(), (p, front())); start(); time.sleep(2); ok('tick reaches the page', ev("liveTasks().filter(t => !t.done).length") == before - 1, before)
     sh('input keyevent 3'); time.sleep(3); p = seek('n1'); p and sh('input tap %d %d' % p); time.sleep(3); shot('19-now'); ok('now widget started', p is not None and 'Being logged in ColorTracker' in sh('dumpsys notification --noredact')); time.sleep(65)
-    sh('cmd statusbar expand-notifications'); time.sleep(2); shot('20-now-note'); sh('cmd statusbar collapse'); time.sleep(1); p = seek('n5'); p and sh('input tap %d %d' % p); time.sleep(2); shot('21-now2'); p = find('stop'); p and sh('input tap %d %d' % p); time.sleep(2)
+    sh('cmd statusbar expand-notifications'); time.sleep(2); shot('20-now-note'); sh('cmd statusbar collapse'); time.sleep(1); p = seek('n5'); p and sh('input tap %d %d' % p); time.sleep(2); shot('21-now2'); sh('input tap 909 294'); time.sleep(2)
     ok('stop clears the notification', 'Being logged in ColorTracker' not in sh('dumpsys notification --noredact')); start(); time.sleep(2); r = ev("liveRanges().filter(r => r.updatedAt > now() - 5 * MIN).map(r => [catName(r.cat), Math.round((r.end - r.start) / 1000)])"); ok('the activity was logged', isinstance(r, list) and any(x[0] == 'Work / Study' and x[1] >= 60 for x in r), r)
     sh('input keyevent 3'); time.sleep(2); seek('grid'); shot('22-year'); start()
 def health():
@@ -101,11 +101,31 @@ def health():
     for x in ['READ_SLEEP', 'READ_EXERCISE', 'READ_STEPS', 'WRITE_SLEEP', 'WRITE_EXERCISE']: print(x, adb('shell', 'pm grant %s android.permission.health.%s 2>&1' % (P, x)).strip())
     sh('am start -W -n %s/.FakeWatch' % P); time.sleep(5); start(); ev('APP.health(14)'); time.sleep(4); shot('24-health')
     r = ev("liveRanges().filter(r => r.updatedAt > now() - 2 * MIN).map(r => [catName(r.cat), Math.round((r.end - r.start) / MIN), r.note || ''])"); ok('watch sleep and badminton painted', isinstance(r, list) and any(x[0] == 'Sleep' for x in r) and any(x[2] == 'Badminton' for x in r), r); ev("setCtPage('paint'); showView('colortracker')"); time.sleep(2); shot('25-ct')
+def habits():
+    n = ev("liveHabits().filter(h => isOn(h, dayKey())).length"); sh('input keyevent 3'); time.sleep(3); x = ui(); p = None
+    for k in range(8):
+        m = re.search(r'Habits · \d of \d today', ui())
+        if m: p = find('n2'); break
+        sh('input swipe %s 1200 %s 1200 250' % (('150', '950') if k < 4 else ('950', '150'))); time.sleep(2)
+    shot('26-habits'); p and sh('input tap %d %d' % p); time.sleep(3); shot('26-habits2'); start(); time.sleep(2); ok('habit ticked on the widget', p is not None and abs(ev("liveHabits().filter(h => isOn(h, dayKey())).length") - n) == 1, (p, n))
+def ask():
+    ev("(() => { const d = new Date(); state.days = state.days.filter(x => x.id !== dayKey()); save(); appPush(); APP.askAt(d.getHours() * 60 + d.getMinutes() + 1); })()"); time.sleep(1); sh('input keyevent 3'); time.sleep(75); sh('cmd statusbar expand-notifications'); time.sleep(3); shot('27-ask'); x = sh('dumpsys notification --noredact'); ok('evening question shown', 'How was today?' in x)
+    p = find('m5'); p and sh('input tap %d %d' % p); time.sleep(3); shot('28-asked'); sh('cmd statusbar collapse'); start(); time.sleep(2); ok('rated from the notification', p is not None and ev("(dayEntry(dayKey()) || {}).mood") == 5, (p, ev("dayEntry(dayKey())")))
+def update():
+    print('WEB', ev('appInfo.web'), sh('ls /data/data/%s/files 2>/dev/null; run-as %s ls files' % (P, P)))
+    v = ev("fetch('https://utkarshup49.github.io/TaskStack/sw.js?x=' + Date.now(), { mode: 'no-cors' }).then(() => 'net').catch(e => 'x' + e)"); w = sh('run-as %s ls files' % P)
+    ok('newer pages were downloaded', 'web-36' in w, w); sh('am force-stop ' + P); start(); time.sleep(3); ok('and are used after a restart', ev('appInfo.web') == 36 and ev('IN_APP && appReady') is True, ev('appInfo'))
+def handover():
+    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"); sh('am set-debug-app --persistent com.android.chrome'); sh('am force-stop com.android.chrome')
+    ev("sync = {}; sync.nonce = 'appcHAND'; saveSync()")
+    sh("am start -a android.intent.action.VIEW -p com.android.chrome -d 'https://utkarshup49.github.io/TaskStack/#state=appcHAND&access_token=T9&expires_in=3600&scope=email%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file'"); time.sleep(9); shot('29-handover'); auto = P in front()
+    if not auto: tap('Back to TaskStack', 3); shot('30-back')
+    s = ev('sync'); print('HANDOVER auto' if auto else 'HANDOVER needed a tap', front()); ok('real Chrome hands the sign-in back', isinstance(s, dict) and s.get('signedIn') is True, s); ev("sync = {}; saveSync(); setSyncStatus('off')")
 def dark():
     sh('cmd uimode night yes'); time.sleep(7); shot('16-dark'); ok('follows dark mode', ev('isDark()') is True); sh('input keyevent 3'); time.sleep(4); shot('17-dark-home'); sh('cmd uimode night no'); time.sleep(3); start()
 def offline():
     sh('svc wifi disable; svc data disable'); time.sleep(2); sh('am force-stop ' + P); t = time.time(); start(); time.sleep(2); shot('18-offline'); ok('starts offline with data', ev("liveTasks().length > 3 && document.fonts.check('600 16px \"IBM Plex Sans\"')") is True); print('START', sh('am force-stop %s; am start -W -n %s/.MainActivity | grep Total' % (P, P))); sh('svc wifi enable; svc data enable')
 def back():
     time.sleep(2); ev("showView('tasks')"); sh('input keyevent 4'); time.sleep(2); ok('back on the first page leaves the app', P not in front(), front())
-for n, f in [('first', first), ('signin', signin), ('phone', phone), ('files', files), ('keyboard', keyboard), ('share', share), ('remind', remind), ('focus', focus), ('health', health), ('widgets', widgets), ('dark', dark), ('offline', offline), ('back', back)]: step(n, f)
+for n, f in [('update', update), ('first', first), ('handover', handover), ('signin', signin), ('phone', phone), ('files', files), ('keyboard', keyboard), ('share', share), ('remind', remind), ('focus', focus), ('health', health), ('widgets', widgets), ('habits', habits), ('ask', ask), ('dark', dark), ('offline', offline), ('back', back)]: step(n, f)
 open(O + '/result.txt', 'w').write('\n'.join(res)); print('FAILED:', [r for r in res if r.startswith('FAIL')] or 'none')
