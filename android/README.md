@@ -20,7 +20,8 @@ phone tracking, sleep and workouts from a watch, sharing into it.
 2. Signing: `key.properties` with `file=/path/taskstack.jks` and `pass=...`. **Neither is in this repo, on purpose.** Utkarsh has the key file.
    An APK signed with another key can't update the installed app.
 3. `gradle :app:testDebugUnitTest :app:assembleRelease` → `app/build/outputs/apk/release/app-release.apk`
-4. Raise `versionCode` in app/build.gradle.kts for every APK that is given out, then attach it to a GitHub release as `TaskStack.apk`.
+4. Raise `versionCode` in app/build.gradle.kts for every APK that is given out, then attach it to a GitHub release as `TaskStack.apk`
+   (Claude can't create releases; Utkarsh does it: repo → Releases → Draft a new release) and set `APP_DOWNLOAD` in js/app.js.
 
 ## One-time: sign in without the browser (Utkarsh, about 3 minutes)
 Without this, sign-in works through the browser and a small browser page flashes up about once an hour of use. With it, the phone does it silently.
