@@ -87,7 +87,7 @@ class NowWidget : AppWidgetProvider() {
             rows.forEachIndexed { r, view -> v.setViewVisibility(view, if (r < shown && list.size > r * 4) View.VISIBLE else View.GONE) }
             for (i in cells.indices) {
                 val x = list.getOrNull(i)
-                v.setViewVisibility(cells[i], if (x == null) View.INVISIBLE else View.VISIBLE)
+                v.setViewVisibility(cells[i], if (x != null) View.VISIBLE else if (list.size < 4) View.GONE else View.INVISIBLE)      // 3 habits fill the width
                 if (x == null) continue
                 val on = isOn(x)
                 val col = Now.colour(x)

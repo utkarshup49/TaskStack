@@ -2318,3 +2318,9 @@ button.ct-day:hover { background: color-mix(in srgb, var(--accent) 8%, transpare
 
 .aps-ask.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 @media (max-width: 379px) { .ct-top [data-action="ctacts"] { font-size: 0; gap: 0; padding: 0 11px; } .ct-top [data-action="ctacts"] svg { width: 18px; height: 18px; } }
+
+/* ---------- Habits that tick themselves, Days' guesses ---------- */
+.hauto { display: flex; flex-direction: column; gap: 10px; }
+.hauto .label, .hauto p { margin: 0; }
+.hauto select { flex: 0 0 46px; height: 46px; }
+.dy-act.maybe { border-style: dashed; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }

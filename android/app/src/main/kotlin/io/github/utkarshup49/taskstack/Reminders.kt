@@ -89,13 +89,15 @@ object Reminders {
         PendingIntent.getBroadcast(c, (action + r.optString("t")).hashCode(),
             Intent(c, AlarmReceiver::class.java).setAction(action).putExtra("r", r.toString()), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
+    // Each in a group of its own: Android otherwise folds them into one line and hides the buttons and faces.
+    private fun builder(c: Context, channel: String, group: String) = Notification.Builder(c, channel).setGroup("g-$group")
     private fun post(c: Context, tag: String, n: Notification) { if (allowed(c)) c.getSystemService(NotificationManager::class.java).notify(tag, 1, n) }
     fun cancel(c: Context, tag: String) = c.getSystemService(NotificationManager::class.java).cancel(tag, 1)
 
     private fun show(c: Context, r: JSONObject) {
         val task = r.optString("t")
         val icon = Icon.createWithResource(c, R.drawable.ic_note)
-        val b = Notification.Builder(c, REMIND).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.tasks))
+        val b = builder(c, REMIND, r.optString("id")).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.tasks))
             .setContentTitle(r.optString("title")).setContentText(r.optString("sub")).setWhen(r.optLong("at")).setShowWhen(true)
             .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true)
             .setContentIntent(if (task.isEmpty()) openApp(c, r.optString("open", "open")) else openApp(c, "task", task))
@@ -108,7 +110,7 @@ object Reminders {
     }
 
     fun note(c: Context, title: String, body: String, tag: String) =
-        post(c, tag, Notification.Builder(c, REMIND).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.tasks))
+        post(c, tag, builder(c, REMIND, tag).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.tasks))
             .setContentTitle(title).setContentText(body).setAutoCancel(true).setContentIntent(openApp(c, "open")).build())
 
     // ---------- "How was today?" ----------
@@ -133,7 +135,7 @@ object Reminders {
         fun faces(layout: Int) = RemoteViews(c.packageName, layout).apply {
             intArrayOf(R.id.m1, R.id.m2, R.id.m3, R.id.m4, R.id.m5).forEachIndexed { i, view -> setOnClickPendingIntent(view, DayWidget.rate(c, day, i + 1)) }
         }
-        post(c, ASK, Notification.Builder(c, ASK).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.days)).setContentTitle("How was today?")
+        post(c, ASK, builder(c, ASK, ASK).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.days)).setContentTitle("How was today?")
             .setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(faces(R.layout.n_ask_small)).setCustomBigContentView(faces(R.layout.n_ask))
             .setContentIntent(openApp(c, "day")).setAutoCancel(true).setTimeoutAfter(5 * 3600000L).build())
     }
@@ -141,14 +143,14 @@ object Reminders {
     fun asked(c: Context, mood: Int) {
         val shown = c.getSystemService(NotificationManager::class.java).activeNotifications.any { it.tag == ASK }
         if (!shown) return
-        post(c, ASK, Notification.Builder(c, ASK).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.days))
+        post(c, ASK, builder(c, ASK, ASK).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.days))
             .setContentTitle(listOf("Awful", "Bad", "Okay", "Good", "Great")[mood - 1] + ", saved").setContentText("Tap to add what you did").setOnlyAlertOnce(true)
             .setContentIntent(openApp(c, "day")).setAutoCancel(true).setTimeoutAfter(20000).build())
     }
 
     /** "Work / Study, 0:42 and counting" with a Stop button (Now.kt). */
     fun now(c: Context, name: String, colour: Int, start: Long, stop: PendingIntent) =
-        post(c, "now", Notification.Builder(c, NOW).setSmallIcon(R.drawable.ic_note).setColor(colour).setContentTitle(name)
+        post(c, "now", builder(c, NOW, NOW).setSmallIcon(R.drawable.ic_note).setColor(colour).setContentTitle(name)
             .setContentText("Being logged in ColorTracker").setOngoing(true).setOnlyAlertOnce(true).setUsesChronometer(true).setWhen(start).setShowWhen(true)
             .setContentIntent(openApp(c, "paint")).addAction(Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_note), "Stop", stop).build()).build())
 
@@ -195,7 +197,7 @@ object Reminders {
         val t = Store.obj(c, "timer")
         val end = t.optLong("end")
         if (!on || end <= System.currentTimeMillis()) { cancel(c, "running"); return }
-        post(c, "running", Notification.Builder(c, RUNNING).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.days))
+        post(c, "running", builder(c, RUNNING, RUNNING).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.days))
             .setContentTitle(t.optString("title")).setContentText(t.optString("sub")).setOngoing(true).setOnlyAlertOnce(true)
             .setUsesChronometer(true).setChronometerCountDown(true).setWhen(end).setShowWhen(true)
             .setTimeoutAfter(end - System.currentTimeMillis()).setContentIntent(openApp(c, "timer")).build())
@@ -205,7 +207,7 @@ object Reminders {
         cancel(c, "running")
         if (MainActivity.visible) return
         val t = Store.obj(c, "timer")
-        post(c, "timer", Notification.Builder(c, TIMER).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.days))
+        post(c, "timer", builder(c, TIMER, TIMER).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.days))
             .setContentTitle(t.optString("done")).setContentText("Tap to carry on").setCategory(Notification.CATEGORY_ALARM)
             .setAutoCancel(true).setContentIntent(openApp(c, "timer")).build())
     }

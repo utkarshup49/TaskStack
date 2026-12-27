@@ -75,6 +75,7 @@ js/days.js             Days (v0.21): two-tap day (mood + activities + main line)
 js/dayyear.js          Days: the year grid (portrait on phones, landscape from 700px, CSS only) + activity highlight / average mood
 js/library.js          Days → Library: movies, shows, books, games (Now / Next / Done), linked to days
 js/memories.js         Days: the memories card
+js/autohabits.js       habit.auto (ticks itself from ColorTracker or "no phone at night"), dayGuesses(k) = dashed chips in Days
 js/fresh.js            Start fresh: sort late tasks after days away; late tasks folded into one line when there are more than 5
 js/yearwrap.js         "Your 2026": cards per section with monthly bars, saved as an image (personal cards left out by default)
 js/plan.js             banner, Plan your day, Wrap up, Weekly review, Logbook, Countdowns, Templates,
@@ -96,7 +97,7 @@ manifest.webmanifest   install-as-app info
 `grep -ho "^function [A-Za-z0-9_]*\|^const [A-Za-z0-9_]*\|^let [A-Za-z0-9_]*" js/*.js | awk '{print $2}' | sort | uniq -d` (must print nothing),
 and give new CSS classes names no other section uses (check with grep first).
 Scripts are plain `<script>` tags sharing globals, loaded in this order:
-core, app, repeat, lists, remind, matrix, tasks, calendar, calplus, tasksplus, focus, habits, colortracker, kinds, ctstats, ctview, ctcharts, ctlog, ctexport, phone, health, notes, plan, days, dayyear, library, memories, fresh, yearwrap, profile, telegram, navbar, sync, main. Top-level names must be unique across files.
+core, app, repeat, lists, remind, matrix, tasks, calendar, calplus, tasksplus, focus, habits, colortracker, kinds, ctstats, ctview, ctcharts, ctlog, ctexport, phone, health, notes, plan, days, dayyear, library, memories, autohabits, fresh, yearwrap, profile, telegram, navbar, sync, main. Top-level names must be unique across files.
 Click handlers are registered as `actions.<name> = function (el, e) {...}` and triggered by `data-action="<name>"`.
 
 ## Must-do on every change

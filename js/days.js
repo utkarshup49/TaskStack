@@ -84,9 +84,10 @@ function dayEditorHTML(k) {
     return '<button class="dy-mood' + (on ? ' on' : '') + '" style="--mc:var(--mood' + (i + 1) + ')" data-action="dymood" data-m="' + (i + 1) + '" aria-pressed="' + on + '"><span>' + m + '</span><small>' + DAY_MOOD_NAMES[i] + '</small></button>';
   }).join('') + '</div>';
   if (!open) return h + '<p class="small dy-hint">Tap one. That\'s enough for a day.</p></div>';
+  const maybe = dayGuesses(k);                       // autohabits.js: what ColorTracker already knows
   h += '<div class="dy-acts" role="group" aria-label="What did you do?">' + liveDayActs().map(function (a) {
     const on = did.indexOf(a.id) !== -1;
-    return '<button class="dy-act' + (on ? ' on' : '') + '" data-action="dyact" data-id="' + a.id + '" aria-pressed="' + on + '"><span>' + esc(a.icon) + '</span>' + esc(a.name) + '</button>';
+    return '<button class="dy-act' + (on ? ' on' : maybe[a.id] ? ' maybe' : '') + '" data-action="dyact" data-id="' + a.id + '" aria-pressed="' + on + '"' + (!on && maybe[a.id] ? ' title="It\'s in ColorTracker that day"' : '') + '><span>' + esc(a.icon) + '</span>' + esc(a.name) + '</button>';
   }).join('') + '<button class="dy-act dy-actedit" data-action="dyacts">Edit</button></div>';
   if (typeof libDayHTML === 'function') h += libDayHTML(k, did);
   h += '<input class="text-input dy-main" data-dy="main" maxlength="140" value="' + esc(e.main || '') + '" placeholder="Main thing you did, e.g. played badminton" aria-label="The main thing you did" enterkeyhint="done">';

@@ -110,7 +110,7 @@ function renderHabitRows() {
     html += '<div class="hrow" style="--hc:' + h.color + '">' +
       '<button class="hname" data-action="openhabit" data-id="' + h.id + '"><span class="avatar">' + esc(h.name.trim().charAt(0).toUpperCase() || '?') + '</span>' +
       '<span><strong>' + esc(h.name) + (h.example ? '<span class="eg">example</span>' : '') + '</strong>' +
-      '<small>' + (s ? s + '-day streak' : 'No streak yet') + ' · ' + strength(h) + '%</small></span></button>' +
+      '<small>' + (s ? s + '-day streak' : 'No streak yet') + ' · ' + strength(h) + '%' + (h.auto ? ' · ⚡ ' + esc(autoText(h)) : '') + '</small></span></button>' +
       days.map(function (d) {
         const k = dayKey(d);
         const on = isOn(h, k);
@@ -239,7 +239,7 @@ function habitSheetHTML(h) {
       stat(BOLT_SVG, str + '%', 'strength', '<i class="hstr"><i style="width:' + str + '%"></i></i>') +
       stat(TICKS_SVG, total, 'days done') +
     '</div>' +
-    '<div class="hcard">' + habitCalendarHTML(h) + '</div>' +
+    '<div class="hcard">' + habitCalendarHTML(h) + '</div>' + autoCardHTML(h) +
     '<div class="hcard"><p class="label">Last 12 months</p>' + habitYearHTML(h) + '</div>' +
     '<div class="row"><button class="btn danger" data-action="delhabit">Delete habit</button><button class="btn" data-action="close">Done</button></div>' +
   '</div>';
