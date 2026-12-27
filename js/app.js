@@ -28,7 +28,7 @@ readAppInfo();
 function appSoon() {                       // called by save(); not while starting, or the check in appRestore() would always say "newer"
   if (!IN_APP || !appReady) return;
   clearTimeout(appPushTimer);
-  appPushTimer = setTimeout(appPush, 500);
+  appPushTimer = setTimeout(appPush, 400);
 }
 function appPush() {
   if (!IN_APP || !appReady) return;
@@ -36,6 +36,7 @@ function appPush() {
   appSend('reminders', appReminders());
   appSend('widget', appWidgetData());
   appSend('timer', appTimerData());
+  appKeep();
   if (appHas('now')) appSend('now', appNowData());
   if (appHas('askAt') && appLast.askAt !== state.settings.dayAsk) { appLast.askAt = state.settings.dayAsk; APP.askAt(state.settings.dayAsk); }
   if (appHas('habits')) appSend('habits', { day: dayKey(), list: liveHabits().slice(0, 12).map(function (h) { return { id: h.id, n: h.name, c: h.color, on: isOn(h, dayKey()) }; }) });
@@ -280,6 +281,7 @@ actions.phopen = function () { closeSheet(); setTimeout(function () { doShortcut
 window.appEvent = function (name, data) {
   if (name === 'launch') appLaunches();
   else if (name === 'actions') appQueue();
+  else if (name === 'leave') appPush();           // sent before the page itself notices it's being left
   else if (name === 'speech') appSpeechEvent(JSON.parse(data));
   else if (name === 'phone') { readAppInfo(); phoneNews(); healthAsk(); }
   else if (name === 'health') healthNews(JSON.parse(data));
@@ -330,7 +332,7 @@ function startApp() {                      // last line of main.js
   appLaunches();
   phoneNews();
   new MutationObserver(function () { setTimeout(appColours, 30); }).observe($('sheetWrap'), { attributes: true, attributeFilter: ['class', 'hidden'] });
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { appPush(); appKeep(); } else appQueue(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') appPush(); else appQueue(); });
   setInterval(function () { if (document.visibilityState === 'visible') appPush(); }, 5 * MIN);     // the 60-day / 14-day windows move on
   if (!state.ui.appHello && !sheetOpen()) {
     state.ui.appHello = true;

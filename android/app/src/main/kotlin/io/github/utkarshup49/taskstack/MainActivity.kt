@@ -198,6 +198,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        send("leave", "")
+    }
+
     override fun onStop() {
         super.onStop()
         visible = false
