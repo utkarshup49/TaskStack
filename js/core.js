@@ -220,10 +220,22 @@ function exampleState() {
     periods: [],       // ColorTracker periods to compare: { id, name, start: "YYYY-MM-DD", end }
     notebooks: defaultNotebooks(),   // Notes: { id, name, type 'daily'|'page', icon, color, pinned, order }
     notes: [],         // a page of a notebook: { id, nb, day: "YYYY-MM-DD" | null, text }. Daily id = nb + '_' + day
+    dayActs: defaultDayActs(),       // Days: what you can tap for a day { id, name, icon, order, lib }
+    library: [],       // Library: { id, title, kind, status, rating, note, days: [dayKey] }
     ui: { ctView: 'sleep', sound: true, haptics: true, ambient: 'off', showDone: {}, listQ: null, listFilter: [], dismissed: {} }
   };
 }
 
+// Days: the activities you start with. Fixed ids + updatedAt 1, like the default lists.
+// lib = picking it can also name a Library item (what you watched, read or played).
+const DEFAULT_DAY_ACTS = [
+  ['study', 'Studied', '📚'], ['work', 'Worked', '💼'], ['made', 'Built', '🛠️'], ['sport', 'Sport', '🏸'], ['exercise', 'Workout', '🏃'],
+  ['friends', 'Friends', '👋'], ['family', 'Family', '🏠'], ['out', 'Went out', '🚶'], ['watched', 'Watched', '🎬', 'watch'], ['read', 'Read', '📖', 'book'],
+  ['gamed', 'Gamed', '🎮', 'game'], ['scrolled', 'Scrolled', '📱'], ['rested', 'Rested', '😴']
+];
+function defaultDayActs() {
+  return DEFAULT_DAY_ACTS.map(function (a, i) { return { id: a[0], name: a[1], icon: a[2], lib: a[3] || null, order: i, updatedAt: 1, deleted: false }; });
+}
 function defaultNotebooks() {
   return [{ id: 'journal', name: 'Journal', type: 'daily', icon: '📔', color: '#7c3aed', pinned: false, order: 0, builtin: true, updatedAt: 1, deleted: false }];
 }
@@ -256,6 +268,9 @@ function normalize(s) {
   // the Journal notebook is built in (its pages are the day notes from Wrap up); updatedAt 1 so devices don't duplicate it
   if (!s.notebooks.some(function (n) { return n.id === 'journal'; })) s.notebooks.push(defaultNotebooks()[0]);
   s.notes = Array.isArray(s.notes) ? s.notes : [];
+  s.dayActs = Array.isArray(s.dayActs) ? s.dayActs : defaultDayActs();
+  s.library = Array.isArray(s.library) ? s.library : [];
+  s.library.forEach(function (x) { if (!Array.isArray(x.days)) x.days = []; });
   ['ctGoals', 'ctChallenges', 'ctBadges', 'dayTemplates'].forEach(function (k) { if (!Array.isArray(s.settings[k])) s.settings[k] = []; });
   s.categories = (Array.isArray(s.categories) && s.categories.length) ? s.categories : base.categories;
   // Older data has no One-off activity: add it. updatedAt 1 so any real edit synced from another device wins.
@@ -352,12 +367,14 @@ function mergeState(local, incoming) {
     periods: mergeById(local.periods || [], incoming.periods || []),
     notebooks: mergeById(local.notebooks || [], incoming.notebooks || []),
     notes: mergeById(local.notes || [], incoming.notes || []),
+    dayActs: mergeById(local.dayActs || [], incoming.dayActs || []),
+    library: mergeById(local.library || [], incoming.library || []),
     ui: local.ui                      // view choices belong to this device
   };
 }
 
 // ---------- undo (one stack for the whole app) ----------
-const UNDO_KEYS = ['tasks', 'habits', 'sessions', 'ranges', 'categories', 'lists', 'days', 'countdowns', 'templates', 'periods', 'notebooks', 'notes'];
+const UNDO_KEYS = ['tasks', 'habits', 'sessions', 'ranges', 'categories', 'lists', 'days', 'countdowns', 'templates', 'periods', 'notebooks', 'notes', 'dayActs', 'library'];
 const undoStack = [];
 function snapshot(label) {
   const snap = { label: label };
