@@ -43,13 +43,13 @@ def step(n, f):
 sh('logcat -c'); 
 def page(): return re.sub(r'[^ -~]', '', ' '.join(re.findall(r'(?:text|content-desc)="([^"]+)"', ui())))
 def smoke():
-    start(); time.sleep(12); shot('90-final'); t = page(); print('TEXT', t[:300]); ok('final APK shows the set-up sheet', 'Set up the app' in t, t[:300])
+    start(); time.sleep(12); shot('90-final'); t = page() or (time.sleep(6) or page()); print('TEXT', t[:300]); ok('final APK shows the set-up sheet', 'Set up the app' in t, t[:300])
     tap('^Test$', 3); ok('test notification', 'Notifications work' in sh('dumpsys notification --noredact'))
     tap('Turn on', 4); shot('91-usage'); print('USAGE', front()); ok('usage access screen opens', 'settings' in front().lower(), front()); sh('appops set %s GET_USAGE_STATS allow' % P); sh('input keyevent 4'); time.sleep(3)
     if P not in front(): start()
     tap('^Connect$', 5); shot('92-health'); print('HEALTH', front()); ok('Health Connect opens', P not in front() or 'health' in front().lower(), front()); sh('input keyevent 4'); time.sleep(2)
     if P not in front(): start()
-    p = tap(' Now$|^Now$|Now', 4); shot('93-pin'); r = tap('Add to home screen|Add automatically', 3); ok('widget added from the button', r is not None, (p, r)); sh('input keyevent 3'); time.sleep(3)
+    time.sleep(6); sh('input swipe 500 1900 500 900 300'); time.sleep(2); p = tap('Now$', 4); shot('93-pin'); r = tap('Add to home screen|Add automatically', 3); ok('widget added from the button', r is not None, (p, r)); sh('input keyevent 3'); time.sleep(3)
     p = None
     for k in range(5):
         p = find('n1')

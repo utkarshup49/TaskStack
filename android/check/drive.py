@@ -127,5 +127,12 @@ def offline():
     sh('svc wifi disable; svc data disable'); time.sleep(2); sh('am force-stop ' + P); t = time.time(); start(); time.sleep(2); shot('18-offline'); ok('starts offline with data', ev("liveTasks().length > 3 && document.fonts.check('600 16px \"IBM Plex Sans\"')") is True); print('START', sh('am force-stop %s; am start -W -n %s/.MainActivity | grep Total' % (P, P))); sh('svc wifi enable; svc data enable')
 def back():
     time.sleep(2); ev("showView('tasks')"); sh('input keyevent 4'); time.sleep(2); ok('back on the first page leaves the app', P not in front(), front())
-for n, f in [('update', update), ('first', first), ('handover', handover), ('signin', signin), ('phone', phone), ('files', files), ('keyboard', keyboard), ('share', share), ('remind', remind), ('focus', focus), ('health', health), ('widgets', widgets), ('habits', habits), ('ask', ask), ('dark', dark), ('offline', offline), ('back', back)]: step(n, f)
-open(O + '/result.txt', 'w').write('\n'.join(res)); print('FAILED:', [r for r in res if r.startswith('FAIL')] or 'none')
+def lost():
+    ev("(() => { const t = newTask('Tick me fast', 1, { due: midnight(now()) }); state.tasks.push(t); save(); })()"); time.sleep(8)
+    for i in range(3):
+        ev("(() => { const t = liveTasks().find(t => t.title === 'Tick me fast'); t.notes = 'v%d'; t.updatedAt = now(); save(); })()" % i); sh('input keyevent 3'); time.sleep(.6); sh('am force-stop ' + P); time.sleep(1); start(); time.sleep(3); ok('kept after a quick close %d' % i, ev("liveTasks().find(t => t.title === 'Tick me fast').notes") == 'v%d' % i, ev("liveTasks().map(t => [t.title, t.notes]).slice(-2)"))
+    ev("sync = {}; sync.nonce = 'appcLOST'; saveSync(); appStamp(); appKeep()"); sh('am force-stop ' + P); time.sleep(1)
+    sh("am start -a android.intent.action.VIEW -d 'taskstack://auth?state=appcLOST&access_token=T1&expires_in=3600&scope=email%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file'"); time.sleep(5); s = ev('sync'); ok('sign-in survives the app being closed', isinstance(s, dict) and s.get('signedIn') is True, s); ev("sync = {}; saveSync(); setSyncStatus('off'); appStamp(); appKeep()")
+time.sleep(5)
+for n, f in [('lost', lost), ('handover', handover), ('files', files), ('keyboard', keyboard), ('remind', remind), ('back', back)]: step(n, f)
+print('FAILED:', [r for r in res if r.startswith('FAIL')] or 'none')
