@@ -17,6 +17,8 @@ const WHATS_NEW = [
   'ColorTracker → Phone: every app you opened, exactly when and for how long, this week against last, and it can fill in ColorTracker by itself.',
   'Sleep and workouts from your watch fill in ColorTracker (through Samsung Health and Health Connect).',
   'Evening question: "How was today?" with five faces in the notification. One tap and the day is saved.',
+  'Habits can tick themselves: from ColorTracker (Workout for 30 min) or "No phone after 11 pm". Open a habit → Ticks itself.',
+  'Days shows a dashed outline on things ColorTracker already knows you did that day.',
   'Start fresh: been away? Keep what still matters, the rest waits in Someday. A long list of late tasks is now folded into one line.',
   'Your year: every section on one page, month by month, and an image to share. Days → the year → Your year.',
   'Fill the gaps: fill everything as suggested in one tap.',

@@ -316,6 +316,7 @@ function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
   catch (e) { storageOk = false; const n = $('storeNote'); if (n) n.hidden = false; }
   if (typeof syncSoon === 'function') syncSoon();   // sync.js: push the change to Google Drive shortly
+  if (typeof autoSoon === 'function') autoSoon();   // autohabits.js
   if (typeof appSoon === 'function') appSoon();     // app.js: Android app only (reminders, widgets)
 }
 
