@@ -19,7 +19,7 @@ const PH_JOIN = 3 * MIN;             // two stretches of the same activity this 
 
 // What common apps are, by a piece of their package name: kind (kinds.js), or '' = could be anything, so ask.
 const KNOWN_APPS = [
-  ['com.google.android.youtube', ''], ['youtube.music', 'leisure'], ['instagram', 'waste'], ['com.facebook.katana', 'waste'], ['snapchat', 'waste'], ['musically', 'waste'],
+  ['com.google.android.youtube', ''], ['chrome', ''], ['sbrowser', ''], ['firefox', ''], ['browser', ''], ['youtube.music', 'leisure'], ['instagram', 'waste'], ['com.facebook.katana', 'waste'], ['snapchat', 'waste'], ['musically', 'waste'],
   ['twitter', 'waste'], ['reddit', 'waste'], ['threads', 'waste'], ['pinterest', 'waste'], ['sharechat', 'waste'], ['moj', 'waste'],
   ['whatsapp', 'social'], ['telegram', 'social'], ['orca', 'social'], ['discord', 'social'], ['dialer', 'social'], ['incallui', 'social'], ['truecaller', 'social'],
   ['netflix', 'leisure'], ['hotstar', 'leisure'], ['amazon.avod', 'leisure'], ['jio.media', 'leisure'], ['sonyliv', 'leisure'], ['crunchyroll', 'leisure'], ['spotify', 'leisure'], ['chess', 'leisure'],
@@ -41,6 +41,7 @@ function phKindGuess(pkg, type) {
 }
 // The activity an app counts as, or null (= not painted).
 function phCatOf(pkg, type) {
+  if (pkg.indexOf('utkarshup49.taskstack') !== -1) return null;      // looking at TaskStack isn't an activity
   const set = (state.settings.phoneApps || {})[pkg];
   if (set === 'none') return null;
   const own = set ? findCat(set) : null;
@@ -49,7 +50,7 @@ function phCatOf(pkg, type) {
   return kind ? liveCats().find(function (c) { return catKind(c.id) === kind && !c.oneoff; }) || null : null;
 }
 // Not decided yet, and it could be good or bad (YouTube, a browser): the page asks.
-function phUnsure(a) { return !(state.settings.phoneApps || {})[a.pkg] && a.ms >= 5 * MIN && !phCatOf(a.pkg, a.type); }
+function phUnsure(a) { return a.name !== 'TaskStack' && !(state.settings.phoneApps || {})[a.pkg] && a.ms >= 5 * MIN && !phCatOf(a.pkg, a.type); }
 // One day, added up.
 function phDay(day) {
   const end = addDays(day, 1);
@@ -241,9 +242,53 @@ function renderPhone() {
         '<span class="ph-bar"><i style="width:' + (a.ms / d.apps[0].ms * 100).toFixed(1) + '%;background:' + (c ? c.color : 'var(--muted)') + '"></i></span></span><em>' + phExact(a.ms) + '</em></button></li>';
     }).join('') + '</ul>' + (d.apps.length > 12 ? '<button class="linkbtn" data-action="phall">' + (state.ui.phAll ? 'Show fewer' : 'Show all ' + d.apps.length) + '</button>' : '') + '</div>';
   }
-  html += '<div class="st-card"><h3>Last 7 days</h3>' + phWeekHTML() + '</div>';
+  html += '<div class="st-card"><h3>Last 7 days</h3>' + phWeekHTML() + '</div>' + phTrendHTML(d.begins);
   html += phFillHTML(d);
   box.innerHTML = '<div class="ph-body">' + html + '</div>';
+}
+// Seven whole days against the seven before: which apps went up, which went down.
+function phSums(from, to) {
+  const raw = phRead(from, to), sums = {}, names = {};
+  let total = 0;
+  raw.s.forEach(function (x) {
+    const ms = Math.min(x[2], to) - Math.max(x[1], from);
+    if (ms <= 0) return;
+    sums[x[0]] = (sums[x[0]] || 0) + ms;
+    names[x[0]] = (raw.apps[x[0]] || {}).n || x[0];
+    total += ms;
+  });
+  return { sums: sums, names: names, total: total };
+}
+function phDelta(ms) {                  // a day, against the week before
+  const m = Math.round(ms / MIN);
+  return m === 0 ? '<span class="ph-d">same</span>' : '<span class="ph-d ' + (m < 0 ? 'down' : 'up') + '">' + (m < 0 ? '↓ ' : '↑ ') + fmtMins(Math.abs(m)) + '</span>';
+}
+function phTrendHTML(begins) {
+  const today = midnight(now()), a = addDays(today, -7), b = addDays(today, -14);
+  if (!begins || begins > addDays(b, 1)) return '';                      // needs two whole weeks
+  const now7 = phSums(a, today), old7 = phSums(b, a);
+  const list = Object.keys(Object.assign({}, now7.sums, old7.sums)).map(function (p) {
+    return { pkg: p, name: now7.names[p] || old7.names[p], ms: (now7.sums[p] || 0) / 7, diff: ((now7.sums[p] || 0) - (old7.sums[p] || 0)) / 7 };
+  }).sort(function (x, y) { return Math.abs(y.diff) - Math.abs(x.diff); }).slice(0, 6);
+  return '<div class="st-card"><h3>This week and the week before <small>a day, on average</small></h3>' +
+    '<p class="ph-avg"><b>' + fmtMins(now7.total / 7 / MIN) + '</b> on the phone ' + phDelta((now7.total - old7.total) / 7) + '</p>' +
+    '<ul class="ph-trend">' + list.map(function (x) { return '<li>' + phIcon(x.pkg) + '<span>' + esc(x.name) + '</span><em>' + fmtMins(x.ms / MIN) + '</em>' + phDelta(x.diff) + '</li>'; }).join('') + '</ul></div>';
+}
+// One app over the last 14 days.
+function phAppDaysHTML(pkg, color) {
+  const today = midnight(now());
+  const cols = [], labels = [];
+  let max = 30;
+  for (let i = 13; i >= 0; i--) {
+    const d = addDays(today, -i);
+    const list = phRead(d, addDays(d, 1)).s.filter(function (x) { return x[0] === pkg; });
+    const m = list.reduce(function (n, x) { return n + Math.min(x[2], addDays(d, 1)) - Math.max(x[1], d); }, 0) / MIN;
+    max = Math.max(max, m);
+    cols.push({ tip: tipAttr(ctDate(d), m ? phExact(m * MIN) : 'Not opened', list.length ? 'Opened ' + list.length + (list.length === 1 ? ' time' : ' times') : ''), segs: [[m, color]] });
+    labels.push(i % 3 === 1 ? String(new Date(d).getDate()) : '');
+  }
+  const top = max <= 60 ? Math.ceil(max / 15) * 15 : Math.ceil(max / 60) * 60;
+  return '<p class="label">Last 14 days</p>' + chartHTML({ cols: cols, hi: top, ticks: [0, top / 2, top], fmt: function (v) { return v ? fmtMins(v) : '0'; }, xl: labels, h: 96 });
 }
 function phFillHTML(d) {
   const on = !!state.ui.phoneFill;
@@ -287,6 +332,7 @@ function phAppHTML(pkg) {
       const on = c && c.id === x.id;
       return '<button class="btn small' + (on ? ' on' : '') + '" data-action="phcat" data-pkg="' + esc(pkg) + '" data-c="' + x.id + '" aria-pressed="' + !!on + '"><i style="background:' + x.color + '"></i>' + esc(x.name) + '</button>';
     }).join('') + '</div>' +
+    phAppDaysHTML(pkg, c ? c.color : 'var(--muted)') +
     '<p class="label">Every time you opened it</p><ul class="ph-times">' + a.list.slice().reverse().map(function (x) {
       return '<li><span>' + phClock(x[0]) + ' to ' + phClock(x[1]) + '</span><b>' + phExact(x[1] - x[0]) + '</b></li>';
     }).join('') + '</ul><div class="row"><button class="btn" data-action="close">Close</button></div>';

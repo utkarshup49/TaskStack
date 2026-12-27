@@ -2,6 +2,8 @@
     <string name="app_name">TaskStack</string>
     <string name="w_day">Two-tap day</string>
     <string name="w_day_info">Tap how today was, then what you did</string>
+    <string name="w_now">Now</string>
+    <string name="w_now_info">Tap what you\'re doing. It logs itself in ColorTracker until you tap something else</string>
     <string name="w_tasks">Today\'s tasks</string>
     <string name="w_tasks_info">See today\'s tasks, tick them, add one</string>
     <string name="w_year">Year of days</string>

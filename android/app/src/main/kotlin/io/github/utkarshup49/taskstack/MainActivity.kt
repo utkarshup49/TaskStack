@@ -39,10 +39,13 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.lang.ref.WeakReference
@@ -309,6 +312,22 @@ class MainActivity : ComponentActivity() {
         val token = r.accessToken
         if (token == null) launch("authnative", "error=unavailable")
         else launch("authnative", "expires_in=3300&access_token=" + Uri.encode(token) + "&scope=" + Uri.encode(r.grantedScopes.joinToString(" ")))
+    }
+
+    // ---------- sleep and workouts (Health.kt) ----------
+    private val healthAsk = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { readHealth(30) }
+    fun askHealth() {
+        try {
+            if (Health.status(this) == "update") openLink(Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"))
+            else healthAsk.launch(Health.wanted)
+        } catch (e: Exception) { send("health", "{\"ok\":false}") }
+    }
+    fun readHealth(days: Int) {
+        if (Health.status(this) != "ok") return
+        lifecycleScope.launch {
+            val r = try { Health.read(this@MainActivity, days) } catch (e: Exception) { Log.i("TaskStack", "health: $e"); JSONObject().put("ok", false) }
+            send("health", r.toString())
+        }
     }
 
     // ---------- voice typing ----------

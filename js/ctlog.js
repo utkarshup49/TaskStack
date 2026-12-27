@@ -25,7 +25,7 @@ function bulkPaint(pieces, label) {
   pieces.forEach(function (p) {
     const end = Math.min(p.end, Math.floor(t / MIN) * MIN);
     if (end - p.start < MIN) return;
-    gapsIn(p.start, end).forEach(function (g) { made.push({ start: g.start, end: g.end, cat: p.cat }); });
+    gapsIn(p.start, end).forEach(function (g) { made.push({ start: g.start, end: g.end, cat: p.cat, note: p.note || '' }); });
   });
   if (!made.length) return 0;
   snapshot(label || 'Filled time');
@@ -33,6 +33,7 @@ function bulkPaint(pieces, label) {
   made.forEach(function (g) {
     const piece = { id: uid(), start: g.start, end: g.end, cat: g.cat, updatedAt: t, deleted: false, locked: false };
     if (isOneOff(g.cat)) piece.label = '';
+    else if (g.note) piece.note = g.note;                 // has its own note: keep it a separate block
     else state.ranges.forEach(function (r) {
       if (r.deleted || r.locked || r.cat !== g.cat || isOneOff(r.cat)) return;
       if (r.end === piece.start) { piece.start = r.start; r.deleted = true; r.updatedAt = t; }
@@ -52,19 +53,20 @@ function renderLiveOverlay() {
   if (!live || ctDrag || ctPage !== 'paint') return;
   renderCtGrid({ cat: live.cat, pieces: gapsIn(live.start, now()) });
 }
-function startLive(cat, start) {
-  if (state.ui.ctLive) stopLive(true);
+// Starting something "15 min ago" ends what ran before at that moment too. quiet = tapped on the widget: no message.
+function startLive(cat, start, quiet) {
+  if (state.ui.ctLive) stopLive(true, start);
   state.ui.ctLive = { cat: cat, start: start || now() };
   save();
   haptic(10);
   renderColor();
-  toast(isSleepCat(cat) ? 'Good night. Tap "I\'m up" in the morning.' : 'Logging ' + catName(cat) + ' live. Stop or switch when it changes.');
+  if (!quiet) toast(isSleepCat(cat) ? 'Good night. Tap "I\'m up" in the morning.' : 'Logging ' + catName(cat) + ' live. Stop or switch when it changes.');
 }
-function stopLive(quiet) {
+function stopLive(quiet, at) {
   const live = state.ui.ctLive;
   if (!live) return;
   state.ui.ctLive = null;
-  const ms = bulkPaint([{ start: live.start, end: now(), cat: live.cat }], 'Logged ' + catName(live.cat));
+  const ms = bulkPaint([{ start: live.start, end: Math.max(live.start, at || now()), cat: live.cat }], 'Logged ' + catName(live.cat));
   save();
   renderColor();
   if (!quiet) toast(ms ? catName(live.cat) + ' · ' + fmtDur(ms) + ' logged' : 'Nothing to log (that time was already filled)', ms ? { undo: true } : undefined);

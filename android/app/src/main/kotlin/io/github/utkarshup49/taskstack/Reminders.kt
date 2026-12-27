@@ -26,6 +26,7 @@ object Reminders {
     private const val REMIND = "remind"
     private const val TIMER = "timer"
     private const val RUNNING = "running"
+    private const val NOW = "now"
 
     // ---------- alarms ----------
     fun save(c: Context, json: String) {
@@ -72,6 +73,7 @@ object Reminders {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(REMIND, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
         nm.createNotificationChannel(NotificationChannel(TIMER, "Focus timer: time's up", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
+        nm.createNotificationChannel(NotificationChannel(NOW, "What you're doing now", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(RUNNING, "Focus timer: running", NotificationManager.IMPORTANCE_LOW))
     }
 
@@ -105,6 +107,12 @@ object Reminders {
     fun note(c: Context, title: String, body: String, tag: String) =
         post(c, tag, Notification.Builder(c, REMIND).setSmallIcon(R.drawable.ic_note).setColor(c.getColor(R.color.tasks))
             .setContentTitle(title).setContentText(body).setAutoCancel(true).setContentIntent(openApp(c, "open")).build())
+
+    /** "Work / Study, 0:42 and counting" with a Stop button (Now.kt). */
+    fun now(c: Context, name: String, colour: Int, start: Long, stop: PendingIntent) =
+        post(c, "now", Notification.Builder(c, NOW).setSmallIcon(R.drawable.ic_note).setColor(colour).setContentTitle(name)
+            .setContentText("Being logged in ColorTracker").setOngoing(true).setOnlyAlertOnce(true).setUsesChronometer(true).setWhen(start).setShowWhen(true)
+            .setContentIntent(openApp(c, "paint")).addAction(Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_note), "Stop", stop).build()).build())
 
     // Done / Snooze on a notification.
     fun pressed(c: Context, action: String, r: JSONObject) {
@@ -183,6 +191,7 @@ class BootReceiver : BroadcastReceiver() {
         Reminders.fire(c)                 // shows what was missed while the phone was off
         val t = Store.prefs(c).getString("timer", null)
         if (t != null) Reminders.timer(c, t)
+        Now.show(c)
         UsageJob.plan(c)
         Widgets.refresh(c)
     }

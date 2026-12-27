@@ -19,7 +19,7 @@ const FILES = [
   './js/kinds.js',
   './js/ctstats.js',
   './js/ctview.js', './js/ctcharts.js',
-  './js/ctlog.js', './js/ctexport.js', './js/phone.js',
+  './js/ctlog.js', './js/ctexport.js', './js/phone.js', './js/health.js',
   './js/notes.js', './js/plan.js',
   './js/days.js', './js/dayyear.js', './js/library.js', './js/memories.js',
   './js/profile.js', './js/telegram.js', './js/navbar.js',

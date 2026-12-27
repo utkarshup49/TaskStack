@@ -70,6 +70,7 @@ function dyFacts(k) {
     const night = buildNights().find(function (n) { return n.key === k; });
     if (night) out.push('slept ' + fmtMins(night.asleep));
   }
+  if (healthSteps[k]) out.push(healthSteps[k].toLocaleString() + ' steps');          // health.js
   return out;
 }
 
