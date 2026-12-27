@@ -9,6 +9,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
+import java.io.File
 
 /*
  * What the page can ask the app to do: TaskStackNative.<name>(...) in js/app.js.
@@ -31,6 +32,17 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun ready() = ui { a.pageReady() }
     @JavascriptInterface fun takeLaunches(): String = a.takeLaunches()
     @JavascriptInterface fun takeQueue(): String = Store.takeQueue(a)
+    /**
+     * A second copy of everything, written at once when you leave the app. A web view saves its own copy a few seconds
+     * late, so without this a task ticked just before the app is closed could be lost.
+     */
+    @JavascriptInterface fun keep(json: String): Boolean = try {
+        val tmp = File(a.filesDir, "kept.tmp")
+        tmp.writeText(json)
+        tmp.renameTo(File(a.filesDir, "kept.json"))
+    } catch (e: Exception) { false }
+    @JavascriptInterface fun kept(): String = try { File(a.filesDir, "kept.json").readText() } catch (e: Exception) { "" }
+
     @JavascriptInterface fun useUpdate() = ui { a.useUpdate() }
 
     @JavascriptInterface fun colours(top: String, bottom: String, dark: Boolean) {
