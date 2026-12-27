@@ -621,4 +621,4 @@ function calNotesHTML(d) {
   }).join('') + '</div>';
 }
 
-window.addEventListener('resize', function () { if (view === 'notes' && document.activeElement && document.activeElement.id !== 'noteText') renderNotes(); });
+window.addEventListener('resize', function () { if (typeof view !== 'undefined' && view === 'notes' && document.activeElement && document.activeElement.id !== 'noteText') renderNotes(); });

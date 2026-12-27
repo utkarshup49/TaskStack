@@ -666,4 +666,4 @@ function calZoom(dir) {
 })();
 
 // keep the drawer above the tab bar when the window changes size
-window.addEventListener('resize', function () { if (view === 'calendar' && state.ui.calDrawer) renderCalChrome(); });
+window.addEventListener('resize', function () { if (typeof view !== 'undefined' && view === 'calendar' && state.ui.calDrawer) renderCalChrome(); });
