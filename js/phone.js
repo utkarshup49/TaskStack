@@ -135,6 +135,22 @@ function phoneNews() {                 // app.js: the app has just updated its l
   if (view === 'colortracker' && !ctDrag && !sheetOpen()) renderColor();
 }
 
+// Phone use inside an empty stretch of the day, for "Fill the gaps": { cat, share (0-1), text }.
+function phInGap(g) {
+  const raw = phRead(g.start, g.end), sums = {}, cats = {};
+  raw.s.forEach(function (x) {
+    const ms = Math.min(x[2], g.end) - Math.max(x[1], g.start);
+    if (ms <= 0) return;
+    sums[x[0]] = (sums[x[0]] || 0) + ms;
+    const c = phCatOf(x[0], (raw.apps[x[0]] || {}).c);
+    if (c) cats[c.id] = (cats[c.id] || 0) + ms;
+  });
+  const top = Object.keys(sums).filter(function (p) { return sums[p] >= 2 * MIN; }).sort(function (a, b) { return sums[b] - sums[a]; }).slice(0, 2);
+  if (!top.length) return null;
+  const cat = Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; })[0] || null;
+  return { cat: cat, share: cat ? cats[cat] / (g.end - g.start) : 0, text: 'phone: ' + top.map(function (p) { return raw.apps[p].n + ' ' + fmtMins(sums[p] / MIN); }).join(', ') };
+}
+
 // ---------- sleep, guessed from the phone lying still ----------
 function phSleepGuess(day) {
   const from = day - 4 * HOUR, to = Math.min(now(), day + 15 * HOUR);       // 8 pm the evening before … 3 pm
@@ -269,8 +285,8 @@ function phTrendHTML(begins) {
   const now7 = phSums(a, today), old7 = phSums(b, a);
   const list = Object.keys(Object.assign({}, now7.sums, old7.sums)).map(function (p) {
     return { pkg: p, name: now7.names[p] || old7.names[p], ms: (now7.sums[p] || 0) / 7, diff: ((now7.sums[p] || 0) - (old7.sums[p] || 0)) / 7 };
-  }).sort(function (x, y) { return Math.abs(y.diff) - Math.abs(x.diff); }).slice(0, 6);
-  return '<div class="st-card"><h3>This week and the week before <small>a day, on average</small></h3>' +
+  }).filter(function (x) { return Math.abs(x.diff) >= MIN / 2; }).sort(function (x, y) { return Math.abs(y.diff) - Math.abs(x.diff); }).slice(0, 6);
+  return '<div class="st-card"><h3>This week vs last <small>a day, on average</small></h3>' +
     '<p class="ph-avg"><b>' + fmtMins(now7.total / 7 / MIN) + '</b> on the phone ' + phDelta((now7.total - old7.total) / 7) + '</p>' +
     '<ul class="ph-trend">' + list.map(function (x) { return '<li>' + phIcon(x.pkg) + '<span>' + esc(x.name) + '</span><em>' + fmtMins(x.ms / MIN) + '</em>' + phDelta(x.diff) + '</li>'; }).join('') + '</ul></div>';
 }

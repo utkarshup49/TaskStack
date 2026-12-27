@@ -54,6 +54,13 @@ function currentBanner() {
   const off = state.ui.dismissed || {};
   const day = dayEntry(k) || {};
   const wk = weekId();
+  if (freshOffer() && !off['fresh-' + wk]) {                               // fresh.js
+    return { key: 'fresh-' + wk, title: 'Start fresh', sub: 'Keep what still matters, put the rest in Someday · 1 min', action: 'fresh', btn: 'Start' };
+  }
+  const yw = ywDefault();                                                  // yearwrap.js: 26 December to 10 January
+  if (((d.getMonth() === 11 && d.getDate() >= 26) || (d.getMonth() === 0 && d.getDate() <= 10)) && !off['year-' + yw] && ywReady(yw)) {
+    return { key: 'year-' + yw, title: 'Your ' + yw + ' is ready', sub: 'The year across every section, month by month', action: 'yearwrap', btn: 'See it' };
+  }
   if (d.getDay() === 0 && h >= 10 && !(dayEntry(wk) || {}).reviewed && !off['review-' + wk]) {
     return { key: 'review-' + wk, title: 'Weekly review', sub: 'See your week, sort what slipped, pick next week\'s top 3 · 5 min', action: 'weekreview', btn: 'Start' };
   }

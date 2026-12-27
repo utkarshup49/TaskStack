@@ -66,7 +66,7 @@ function healthNews(d) {
   const ms = pieces.length ? bulkPaint(noOverlaps(pieces), 'Added from your watch') : 0;
   save();
   if (ms) {
-    const what = [nights ? (nights === 1 ? 'last night\'s sleep' : nights + ' nights of sleep') : '', workouts ? (workouts === 1 ? 'a workout' : workouts + ' workouts') : ''].filter(Boolean).join(' and ');
+    const what = [nights ? (nights === 1 ? 'a night of sleep' : nights + ' nights of sleep') : '', workouts ? (workouts === 1 ? 'a workout' : workouts + ' workouts') : ''].filter(Boolean).join(' and ');
     toast('From your watch: ' + what + ' added', { undo: true });
     if (view === 'colortracker' && !ctDrag) renderColor();
   } else if (first) toast('Connected. Sleep and workouts will show up in ColorTracker.');

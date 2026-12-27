@@ -118,9 +118,12 @@ function renderTaskList() {
   let html = '';
 
   const overdue = open.filter(function (t) { return dayOf(t) !== null && dayOf(t) < today; });
-  if (overdue.length) {
+  if (overdue.length > 5 && !state.ui.showLate) {    // a wall of late tasks helps nobody: one line, and a way out
+    html += '<section class="lgroup scheduled latefold"><button class="done-toggle" data-action="showlate" aria-expanded="false">' + CHEVRON_SVG +
+      'From before today · ' + overdue.length + '</button><button class="linkbtn" data-action="fresh">Start fresh</button></section>';
+  } else if (overdue.length) {
     html += groupHTML('Overdue', '', sortByDay(overdue).sort(function (a, b) { return taskDate(a) - taskDate(b); }),
-      { cls: 'late', action: '<button class="linkbtn" data-action="movetoday">Move to today</button>' });
+      { cls: 'late', action: (overdue.length > 5 ? '<button class="linkbtn" data-action="showlate">Fold</button>' : '') + '<button class="linkbtn" data-action="movetoday">Move to today</button>' });
   }
   const todays = open.filter(function (t) { return dayOf(t) === null || dayOf(t) === today; });
   const isEvening = function (t) { return t.evening || (t.due !== null && t.hasTime && new Date(t.due).getHours() >= 18); };

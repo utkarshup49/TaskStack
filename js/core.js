@@ -148,6 +148,7 @@ const SETTING_DEFAULTS = {
   hiddenTabs: [],        // sections switched off in the profile
   phoneApps: {},         // Android app: package name → activity id for ColorTracker, or 'none'
   phoneMin: 5,           // Android app: phone use shorter than this isn't painted
+  dayAsk: 1290,          // Android app: "How was today?" with five faces, minutes after midnight (1290 = 9:30 pm), -1 = off
   nudges: false,         // morning "plan your day" / evening "wrap up" notifications
   // ColorTracker stats (v0.10)
   sleepNeed: 7.5,        // hours a night (sleep debt, scores)

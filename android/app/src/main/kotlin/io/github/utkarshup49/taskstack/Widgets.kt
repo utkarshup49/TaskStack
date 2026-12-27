@@ -7,10 +7,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -42,9 +44,15 @@ object Widgets {
         fun ids(k: Class<*>) = m.getAppWidgetIds(ComponentName(c, k))
         ids(DayWidget::class.java).forEach { DayWidget.draw(c, m, it) }
         ids(YearWidget::class.java).forEach { YearWidget.draw(c, m, it) }
+        ids(HabitsWidget::class.java).forEach { HabitsWidget.draw(c, m, it) }
         val t = ids(TasksWidget::class.java)
         t.forEach { TasksWidget.draw(c, m, it) }
         if (t.isNotEmpty()) @Suppress("DEPRECATION") m.notifyAppWidgetViewDataChanged(t, R.id.list)
+    }
+
+    /** A text colour that follows dark mode by itself (Android 12+); older phones get it at the next refresh. */
+    fun textColour(c: Context, v: RemoteViews, view: Int, colour: Int) {
+        if (Build.VERSION.SDK_INT >= 31) v.setColor(view, "setTextColor", colour) else v.setTextColor(view, c.getColor(colour))
     }
 
     fun open(c: Context, what: String): PendingIntent = PendingIntent.getActivity(c, ("w$what").hashCode(),
@@ -74,7 +82,7 @@ class DayWidget : AppWidgetProvider() {
         val change = JSONObject().put("day", day)
         if (i.action == "mood") {
             val mood = i.getIntExtra("m", 0)
-            d.put("m", if (d.optInt("m") == mood) 0 else mood)         // the same one again = clear it
+            d.put("m", if (d.optInt("m") == mood && !i.getBooleanExtra("asked", false)) 0 else mood)      // the same one again = clear it
             change.put("type", "mood").put("m", d.optInt("m"))
         } else {
             val id = i.getStringExtra("id") ?: return
@@ -88,6 +96,7 @@ class DayWidget : AppWidgetProvider() {
         Store.prefs(c).edit().putString("widget", w.toString()).commit()
         Store.queue(c, change)
         Widgets.refresh(c)
+        if (i.getBooleanExtra("asked", false)) Reminders.asked(c, i.getIntExtra("m", 3))
     }
 
     companion object {
@@ -98,6 +107,9 @@ class DayWidget : AppWidgetProvider() {
         private fun tap(c: Context, action: String, day: String, key: String, fill: Intent.() -> Unit) =
             PendingIntent.getBroadcast(c, (action + key).hashCode(), Intent(c, DayWidget::class.java).setAction(action).putExtra("day", day).apply(fill),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        /** A face on the evening notification (Reminders.ask). */
+        fun rate(c: Context, day: String, mood: Int): PendingIntent = tap(c, "mood", day, "ask$mood") { putExtra("m", mood).putExtra("asked", true) }
 
         fun draw(c: Context, m: AppWidgetManager, id: Int) {
             val w = Store.obj(c, "widget")
@@ -125,7 +137,7 @@ class DayWidget : AppWidgetProvider() {
                 val on = a.optString("id") in did
                 v.setTextViewText(view, a.optString("i") + "\n" + a.optString("n"))
                 v.setInt(view, "setBackgroundResource", if (on) R.drawable.act_on else R.drawable.act_off)
-                v.setTextColor(view, c.getColor(if (on) R.color.surface else R.color.ink))
+                Widgets.textColour(c, v, view, if (on) R.color.surface else R.color.ink)
                 v.setOnClickPendingIntent(view, tap(c, "act", day, a.optString("id")) { putExtra("id", a.optString("id")) })
             }
             m.updateAppWidget(id, v)
@@ -176,7 +188,7 @@ class TasksRows : RemoteViewsService() {
             val late = t.optString("day").let { it.isNotEmpty() && it < Store.dayKey() }
             val sub = if (late) "Late · " + t.optString("sub") else t.optString("sub")
             v.setTextViewText(R.id.sub, sub)
-            v.setTextColor(R.id.sub, getColor(if (late) R.color.danger else R.color.muted))
+            Widgets.textColour(this@TasksRows, v, R.id.sub, if (late) R.color.danger else R.color.muted)
             v.setViewVisibility(R.id.sub, if (sub.isEmpty()) View.GONE else View.VISIBLE)
             v.setOnClickFillInIntent(R.id.tick, Intent().putExtra("tick", true).putExtra("t", t.optString("t")).putExtra("due", t.opt("due").toString()))
             v.setOnClickFillInIntent(R.id.body, Intent().putExtra("t", t.optString("t")))
@@ -213,14 +225,20 @@ class YearWidget : AppWidgetProvider() {
             val days = Store.obj(c, "widget").optJSONObject("days") ?: JSONObject()
             val v = RemoteViews(c.packageName, R.layout.w_year)
             v.setTextViewText(R.id.title, "$year in days")
-            v.setImageViewBitmap(R.id.grid, picture(c, days, year, wide.toInt(), high.toInt()))
+            fun draw(night: Int): Bitmap {
+                val conf = Configuration(c.resources.configuration).apply { uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night }
+                return picture(c.createConfigurationContext(conf), days, year, wide.toInt(), high.toInt())
+            }
+            // One picture for light and one for dark, so it follows the phone by itself.
+            if (Build.VERSION.SDK_INT >= 31) v.setIcon(R.id.grid, "setImageIcon", Icon.createWithBitmap(draw(Configuration.UI_MODE_NIGHT_NO)), Icon.createWithBitmap(draw(Configuration.UI_MODE_NIGHT_YES)))
+            else v.setImageViewBitmap(R.id.grid, picture(c, days, year, wide.toInt(), high.toInt()))
             v.setOnClickPendingIntent(R.id.root, Widgets.open(c, "year"))
             m.updateAppWidget(id, v)
         }
 
         /** Months down and days across on a wide widget; the other way round on a tall one. */
         fun picture(c: Context, days: JSONObject, year: Int, w: Int, h: Int): Bitmap {
-            val b = Bitmap.createBitmap(w.coerceIn(100, 1400), h.coerceIn(60, 1400), Bitmap.Config.ARGB_8888)
+            val b = Bitmap.createBitmap(w.coerceIn(100, 1000), h.coerceIn(60, 1000), Bitmap.Config.ARGB_8888)
             val g = Canvas(b)
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             val tall = b.height > b.width

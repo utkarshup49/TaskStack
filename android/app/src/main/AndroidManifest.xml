@@ -99,19 +99,23 @@
 
         <service android:name=".UsageJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <receiver android:name=".DayWidget" android:exported="true" android:label="@string/w_day">
+        <receiver android:name=".DayWidget" android:exported="false" android:label="@string/w_day">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_day" />
         </receiver>
-        <receiver android:name=".NowWidget" android:exported="true" android:label="@string/w_now">
+        <receiver android:name=".NowWidget" android:exported="false" android:label="@string/w_now">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_now" />
         </receiver>
-        <receiver android:name=".TasksWidget" android:exported="true" android:label="@string/w_tasks">
+        <receiver android:name=".HabitsWidget" android:exported="false" android:label="@string/w_habits">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_habits" />
+        </receiver>
+        <receiver android:name=".TasksWidget" android:exported="false" android:label="@string/w_tasks">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tasks" />
         </receiver>
-        <receiver android:name=".YearWidget" android:exported="true" android:label="@string/w_year">
+        <receiver android:name=".YearWidget" android:exported="false" android:label="@string/w_year">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_year" />
         </receiver>

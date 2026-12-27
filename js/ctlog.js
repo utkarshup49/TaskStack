@@ -114,13 +114,27 @@ function suggestCat(g) {
   return n >= 2 ? best : null;
 }
 let gapPick = null;      // the gap whose "Other…" colours are open
+// What to offer for a gap: what you usually do then, or (Android app) what your phone says you were doing.
+function gapGuess(g) {
+  const usual = suggestCat(g);
+  const used = IN_APP && appInfo.usage ? phInGap(g) : null;
+  if (used && used.cat && used.share >= 0.5) return { cat: used.cat, why: used.text };
+  return { cat: usual, why: usual ? 'usually ' + catName(usual) : used ? used.text : '' };
+}
+function openGaps() {
+  const d = ctDay || ctCurrentDay();
+  return gapsIn(d.start, Math.min(d.end || now(), now())).filter(function (g) { return g.end - g.start >= 10 * MIN; });
+}
 function gapsSheetHTML() {
   const d = ctDay || ctCurrentDay();
-  const gaps = gapsIn(d.start, Math.min(d.end || now(), now())).filter(function (g) { return g.end - g.start >= 10 * MIN; });
+  const gaps = openGaps();
+  const guesses = gaps.map(gapGuess);
+  const known = guesses.filter(function (x) { return x.cat; }).length;
   return '<h3>Fill the gaps</h3><p class="small">' + ctDate(d.label) + ' · ' + (gaps.length ? gaps.length + ' empty ' + (gaps.length === 1 ? 'stretch' : 'stretches') : 'nothing empty') + '</p>' +
+    (known >= 2 ? '<button class="btn primary" data-action="ctfillall">Fill ' + (known === gaps.length ? 'all ' + known : known + ' of them') + ' as suggested</button>' : '') +
     (gaps.length ? '<ul class="gaplist">' + gaps.map(function (g, i) {
-      const s = suggestCat(g);
-      return '<li><div class="gl-t"><b>' + fmtTime(g.start) + ' – ' + fmtTime(g.end) + '</b><small>' + fmtDur(g.end - g.start) + (s ? ' · usually ' + esc(catName(s)) : '') + '</small></div><div class="gl-b">' +
+      const s = guesses[i].cat;
+      return '<li><div class="gl-t"><b>' + fmtTime(g.start) + ' – ' + fmtTime(g.end) + '</b><small>' + fmtDur(g.end - g.start) + (guesses[i].why ? ' · ' + esc(guesses[i].why) : '') + '</small></div><div class="gl-b">' +
         (s ? '<button class="brush on" style="--bc:' + catColor(s) + ';--bt:' + textOn(catColor(s)) + '" data-action="ctfill" data-i="' + i + '" data-c="' + s + '"><i></i>' + esc(catName(s)) + '</button>' : '') +
         '<button class="btn small" data-action="ctfillother" data-i="' + i + '">' + (s ? 'Other…' : 'Pick…') + '</button></div>' +
         (gapPick === i ? '<div class="brushgrid">' + liveCats().map(function (c) {
@@ -131,9 +145,16 @@ function gapsSheetHTML() {
 }
 actions.ctgaps = function () { gapPick = null; openSheet({ type: 'ctgaps' }, gapsSheetHTML()); };
 actions.ctfillother = function (el) { gapPick = gapPick === Number(el.dataset.i) ? null : Number(el.dataset.i); refreshSheet(gapsSheetHTML()); };
+actions.ctfillall = function () {
+  const pieces = openGaps().map(function (g) { return { start: g.start, end: g.end, cat: gapGuess(g).cat }; }).filter(function (p) { return p.cat; });
+  const ms = bulkPaint(pieces, 'Filled the gaps');
+  gapPick = null;
+  renderColor();
+  refreshSheet(gapsSheetHTML());
+  if (ms) toast(fmtDur(ms) + ' logged', { undo: true });
+};
 actions.ctfill = function (el) {
-  const d = ctDay || ctCurrentDay();
-  const gaps = gapsIn(d.start, Math.min(d.end || now(), now())).filter(function (g) { return g.end - g.start >= 10 * MIN; });
+  const gaps = openGaps();
   const g = gaps[Number(el.dataset.i)];
   if (!g) return;
   const ms = bulkPaint([{ start: g.start, end: g.end, cat: el.dataset.c }], 'Filled a gap');

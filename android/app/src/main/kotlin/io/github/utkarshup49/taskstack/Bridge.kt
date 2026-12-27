@@ -48,14 +48,16 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun googleQuiet(email: String, mayAsk: Boolean) = ui { a.googleQuiet(email, mayAsk) }
 
     @JavascriptInterface fun reminders(json: String) = Reminders.save(a, json)
+    @JavascriptInterface fun askAt(minutes: Int) = Reminders.askAt(a, minutes)
     @JavascriptInterface fun timer(json: String) = Reminders.timer(a, json)
     @JavascriptInterface fun note(title: String, body: String, tag: String) = Reminders.note(a, title, body, tag)
     @JavascriptInterface fun askNotify() = ui { a.askNotify() }
 
+    @JavascriptInterface fun habits(json: String) = HabitsWidget.save(a, json)
     @JavascriptInterface fun now(json: String) = Now.save(a, json)
     @JavascriptInterface fun widget(json: String) = Widgets.save(a, json)
     @JavascriptInterface fun addWidget(which: String) = ui {
-        val k = when (which) { "day" -> DayWidget::class.java; "year" -> YearWidget::class.java; "now" -> NowWidget::class.java; else -> TasksWidget::class.java }
+        val k = when (which) { "day" -> DayWidget::class.java; "year" -> YearWidget::class.java; "now" -> NowWidget::class.java; "habits" -> HabitsWidget::class.java; else -> TasksWidget::class.java }
         AppWidgetManager.getInstance(a).requestPinAppWidget(ComponentName(a, k), null, null)
     }
 

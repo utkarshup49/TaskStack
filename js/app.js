@@ -37,6 +37,8 @@ function appPush() {
   appSend('widget', appWidgetData());
   appSend('timer', appTimerData());
   if (appHas('now')) appSend('now', appNowData());
+  if (appHas('askAt') && appLast.askAt !== state.settings.dayAsk) { appLast.askAt = state.settings.dayAsk; APP.askAt(state.settings.dayAsk); }
+  if (appHas('habits')) appSend('habits', { day: dayKey(), list: liveHabits().slice(0, 12).map(function (h) { return { id: h.id, n: h.name, c: h.color, on: isOn(h, dayKey()) }; }) });
 }
 function appSend(name, data) {
   const text = JSON.stringify(data);
@@ -122,6 +124,9 @@ function appQueue() {
       }
     } else if (a.type === 'live') {
       if (a.cat && findCat(a.cat)) startLive(a.cat, a.when, true); else stopLive(true, a.when);
+    } else if (a.type === 'habit') {
+      const h = findHabit(a.id);
+      if (h && !h.deleted) { h.done[a.day] = { on: !!a.on, at: a.at || now() }; h.updatedAt = now(); }
     } else if (a.type === 'mood') {
       setDay(a.day, { mood: a.m || null });
     } else if (a.type === 'act') {
@@ -252,8 +257,11 @@ function appSetupHTML() {
     appRowHTML(appInfo.notify, 'Notifications', appInfo.notify ? 'Reminders ring even when the app is closed.' : 'So reminders ring even when the app is closed.', appInfo.notify ? btn('ptestnote', 'Test') : btn('appnotify', 'Allow', true)) +
     appRowHTML(appInfo.usage, 'Phone tracking', appInfo.usage ? 'On. See ColorTracker → Phone.' : 'See which app you opened, exactly when and for how long. Stays on this phone.', appInfo.usage ? btn('phopen', 'Open') : btn('phallow', 'Turn on', true)) +
     (appHas('health') && appInfo.health !== 'no' ? appRowHTML(state.ui.hcOn, 'Watch: sleep and workouts', state.ui.hcOn ? 'Fill in ColorTracker by themselves. Steps show in Days.' : 'From Samsung Health, into ColorTracker by itself. In Samsung Health, first turn on Settings → Health Connect.', state.ui.hcOn ? '' : btn('hcconnect', 'Connect', true)) : '') +
-    '</div><p class="label">Home-screen widgets</p>' + (appInfo.pin
-      ? '<div class="aps-w">' + (appHas('now') ? btn('appwidget" data-w="now', '⏱ Now') : '') + btn('appwidget" data-w="day', '😄 Two-tap day') + btn('appwidget" data-w="tasks', '✓ Today\'s tasks') + btn('appwidget" data-w="year', '🟩 Year of days') + '</div>'
+    '</div>' + (appHas('askAt') ? '<p class="label">Evening question</p><p class="small">"How was today?" with five faces in the notification. Tap one, done. Silent, and only if the day isn\'t rated yet.</p><div class="daterow">' + [[1260, 0], [1290, 0], [1350, 0], [1410, 0], [-1, 1]].map(function (x) {
+      const on = state.settings.dayAsk === x[0];
+      return '<button class="btn small aps-ask' + (on ? ' on' : '') + '" data-action="appask" data-m="' + x[0] + '" aria-pressed="' + on + '">' + (x[1] ? 'Off' : fmtTime(midnight(now()) + x[0] * MIN)) + '</button>';
+    }).join('') + '</div>' : '') + '<p class="label">Home-screen widgets</p>' + (appInfo.pin
+      ? '<div class="aps-w">' + (appHas('now') ? btn('appwidget" data-w="now', '⏱ Now') : '') + btn('appwidget" data-w="day', '😄 Two-tap day') + btn('appwidget" data-w="tasks', '✓ Today\'s tasks') + (appHas('habits') ? btn('appwidget" data-w="habits', '🔁 Habits') : '') + btn('appwidget" data-w="year', '🟩 Year of days') + '</div>'
       : '<p class="small">Hold an empty spot on your home screen → Widgets → TaskStack.</p>') +
     '<p class="small">App ' + esc(appInfo.app) + ' · pages v' + esc(appInfo.web) + '. New features arrive by themselves when you\'re online.</p>' +
     '<div class="row"><button class="btn" data-action="close">Close</button></div>';
@@ -261,6 +269,7 @@ function appSetupHTML() {
 function openAppSetup() { openSheet({ type: 'appsetup' }, appSetupHTML()); }
 function refreshAppSetup() { if (sheetCtx && sheetCtx.type === 'appsetup') refreshSheet(appSetupHTML()); }
 actions.appsetup = function () { readAppInfo(); openAppSetup(); };
+actions.appask = function (el) { state.settings.dayAsk = Number(el.dataset.m); state.settings.updatedAt = now(); save(); refreshAppSetup(); };
 actions.appnotify = function () { APP.askNotify(); };
 actions.appwidget = function (el) { APP.addWidget(el.dataset.w); };
 actions.phopen = function () { closeSheet(); setTimeout(function () { doShortcut('phone'); }, 350); };

@@ -9,8 +9,19 @@
      delete), install tips, keyboard shortcuts, what's new
    ========================================================= */
 
-const APP_VERSION = '0.21';
+const APP_VERSION = '0.22';
 const WHATS_NEW = [
+  'Android app: TaskStack as a real app. It opens instantly, works offline and gets new features by itself. Set-up (sign-in, notifications, phone tracking, watch, widgets) is one screen: your picture → App set-up.',
+  'Widgets: Now (tap what you\'re doing, it logs itself), Two-tap day, Today\'s tasks, Habits, and the Year of days.',
+  'Reminders and the focus timer ring even when the app is closed, with Done, 10 min and 1 hour on the notification.',
+  'ColorTracker → Phone: every app you opened, exactly when and for how long, this week against last, and it can fill in ColorTracker by itself.',
+  'Sleep and workouts from your watch fill in ColorTracker (through Samsung Health and Health Connect).',
+  'Evening question: "How was today?" with five faces in the notification. One tap and the day is saved.',
+  'Start fresh: been away? Keep what still matters, the rest waits in Someday. A long list of late tasks is now folded into one line.',
+  'Your year: every section on one page, month by month, and an image to share. Days → the year → Your year.',
+  'Fill the gaps: fill everything as suggested in one tap.',
+  'Search now also finds your notes, days and Library.',
+  'Much faster with a lot of ColorTracker history: Stats opens about 6 times faster, the app starts about 4 times faster.',
   'New section, Days: tap how the day was, tap what you did, done. Add the main thing in one line if you like. Works on empty days too.',
   'Your year in colours: tap "Two-tap day" to open it. Tap a square to open that day, or an activity to see only those days.',
   'Library: movies, shows, books and games you\'re on, want next, or finished, with stars. They also show on the day itself.',
@@ -23,33 +34,7 @@ const WHATS_NEW = [
   'Telegram reminders: get your task reminders as Telegram messages, even when TaskStack is closed, with Done and snooze buttons. Set it up once in Profile → Reminders.',
   'New Reminders screen: where reminders reach you, what\'s coming up, and the defaults for new tasks, all in one place.',
   'Matrix on phones: the four boxes stack at full width so every task name is readable. A bar on top jumps to a box; tap the dot on a task to move it.',
-  'Calendar: no more pinch zoom or vibration. Turning the page needs one long sideways swipe. The title is no longer cut off on phones.',
-  'Tasks: the swipe gestures on task rows are gone (they were too easy to trigger by accident).',
-  'Calmer Tasks page: one add box. Date, Box and More options only appear while you\'re adding. Press Add with nothing typed to open every option.',
-  'Task details are now one line each (Date, Repeat, Reminder, List, Box, Deadline, Time, Tags). Tap a line to change it. The day it\'s on is highlighted.',
-  'Repeat is simple first: pick Daily / Weekly / Monthly and read one line saying when it comes back. The rest is under More options.',
-  'Changing a task to Today / Tomorrow / Next week keeps its time of day.',
-  'New Notes section: Daily notebooks (a page for every date, e.g. Eating or Journal) and Pages (one long note). Simple formatting, checkboxes, search, Day / Week view, streaks, copy yesterday, voice typing, make a task from a line.',
-  'Journal notebook = your Wrap up day notes. Write in either place, it shows in both.',
-  'Phone bottom bar: pick up to 6 sections, the rest live in More (Bar / More / Off for each). Calendar shows that day\'s notes on a laptop.',
-  'Steps (subtasks) now show right under their task in every list. Tick each one there, no need to open the task.',
-  'Cleaner task rows: flat, every row the same shape, softer chips and box labels.',
-  'Habits: pick Tiles (21 days) or Compact (7 days, many habits on one screen). Phones start on Compact, laptops on Tiles.',
-  'ColorTracker: export your time log for an AI. Pick 7, 15, 30… up to 365 days, as easy text (with your question on top), JSON or CSV. Copy or download.',
-  'Removed "Delete all my data" for now, so nobody can wipe their data by accident.',
-  'Laptop Tasks: the list on the left, and on the right Today (progress, Top 3, habits, timeline) or a small calendar. Tasks open beside the list.',
-  'Drag a task onto an hour of today\'s timeline, or onto a day. New Board view: Today, Tomorrow, each day, Later and Someday as columns.',
-  'Habits: a tile per habit with its last 21 days, each day labelled.',
-  'ColorTracker Stats on a laptop: tabs and key numbers on the left, today so far and insights on the right, cards in columns. New Compare tab.',
-  'Add a task with every option at once: the + next to Add opens the full task screen (repeat, reminders, steps, notes…).',
-  'Task screen: Mark done, Delete and Close sit at the top and stay there while you scroll.',
-  'Light / dark switch at the top of the app. Settings now open from the gear in your profile.',
-  'Calendar: drag tasks to another day or time, drag a block\'s bottom edge to change how long it takes, drag on empty hours to add a task for that range.',
-  'Calendar drawer: tasks with no date and overdue ones, ready to drag in. "All to today" in one tap.',
-  'Calendar Agenda view, future dates of repeating tasks (faded), tasks that run over several days ("Runs until").',
-  'Calendar shows what you painted in ColorTracker on past days and your habit ticks; tick habits from the day sheet.',
-  'Calendar: search (F), jump to any date (tap the title), pinch or + / − to zoom, week numbers, Sunday start, hours shown, filter by box or tag.',
-  'Phone: hold a task in the day sheet, then tap another day to move it.'
+  'Calendar: no more pinch zoom or vibration. Turning the page needs one long sideways swipe. The title is no longer cut off on phones.'
 ];
 const SECTION_NAMES = [['calendar', 'Calendar'], ['matrix', 'Matrix'], ['focus', 'Focus'], ['habits', 'Habits'], ['colortracker', 'ColorTracker'], ['notes', 'Notes'], ['days', 'Days']];
 
