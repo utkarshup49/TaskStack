@@ -5,7 +5,7 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { include: [ { api: 36, target: google_apis, pages: old }, { api: 36, target: google_apis, pages: new }, { api: 34, target: google_apis, pages: old }, { api: 34, target: google_apis, pages: new } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { api: 36, target: google_apis, pages: old, out: 30 }, { api: 36, target: google_apis, pages: new, out: 36 }, { api: 34, target: google_apis, pages: new, out: 34 } ] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -25,4 +25,4 @@ jobs:
       - if: always()
         run: |
           git config user.name ci; git config user.email ci@example.invalid
-          mkdir /tmp/s; cp -r shots/* /tmp/s/ || true; git checkout --orphan shots-${{ matrix.api }}-${{ matrix.pages }}; git rm -rfq . ; git clean -fdxq; cp -r /tmp/s/* . || true; git add -A; git commit -qm shots; git push -qf origin shots-${{ matrix.api }}-${{ matrix.pages }}
+          mkdir /tmp/s; cp -r shots/* /tmp/s/ || true; git checkout --orphan shots-${{ matrix.out }}; git rm -rfq . ; git clean -fdxq; cp -r /tmp/s/* . || true; git add -A; git commit -qm shots; git push -qf origin shots-${{ matrix.out }}
