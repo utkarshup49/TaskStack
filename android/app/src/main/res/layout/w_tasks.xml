@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/w_card" android:clipToOutline="true" android:padding="12dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center_vertical" android:orientation="horizontal">
+<TextView android:id="@+id/title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="6dp" android:text="Today" android:textColor="@color/ink" android:textSize="16sp" android:textStyle="bold"/>
+<ImageView android:id="@+id/plus" android:layout_width="34dp" android:layout_height="34dp" android:padding="6dp" android:background="@drawable/w_plus" android:src="@drawable/ic_plus" android:contentDescription="Add a task"/></LinearLayout>
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="6dp">
+<ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null"/>
+<TextView android:id="@+id/none" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="Nothing for today" android:textColor="@color/muted" android:textSize="14sp"/></FrameLayout></LinearLayout>

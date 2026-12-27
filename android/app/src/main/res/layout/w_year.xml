@@ -1,0 +1,3 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/w_card" android:clipToOutline="true" android:padding="12dp">
+<TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Year of days" android:textColor="@color/ink" android:textSize="14sp" android:textStyle="bold" android:paddingStart="2dp" android:paddingBottom="6dp"/>
+<ImageView android:id="@+id/grid" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="Year of days"/></LinearLayout>
