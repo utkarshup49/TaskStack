@@ -282,7 +282,7 @@ class MainActivity : ComponentActivity() {
     fun authTabBrowser(): String? = try { browsers().firstOrNull { CustomTabsClient.isAuthTabSupported(this, it) } } catch (e: Exception) { null }
 
     fun signIn(url: String) {
-        val tab = if (url.contains("state=appt")) authTabBrowser() else null
+        val tab = if (url.contains("state=appt")) "com.android.chrome" else null
         try {
             if (tab != null) {
                 val a = AuthTabIntent.Builder().build()

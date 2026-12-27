@@ -56,7 +56,7 @@ class Bridge(private val a: MainActivity) {
     }
     @JavascriptInterface fun openLink(url: String) = ui { a.openLink(Uri.parse(url)) }
 
-    @JavascriptInterface fun signIn(url: String) = ui { if (url.startsWith("https://accounts.google.com/")) a.signIn(url) }
+    @JavascriptInterface fun signIn(url: String) = ui { a.signIn(url) }
     @JavascriptInterface fun googleQuiet(email: String, mayAsk: Boolean) = ui { a.googleQuiet(email, mayAsk) }
 
     @JavascriptInterface fun reminders(json: String) = Reminders.save(a, json)
