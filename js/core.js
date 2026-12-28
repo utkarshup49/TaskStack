@@ -240,7 +240,7 @@ function defaultDayActs() {
   return DEFAULT_DAY_ACTS.map(function (a, i) { return { id: a[0], name: a[1], icon: a[2], lib: a[3] || null, order: i, updatedAt: 1, deleted: false }; });
 }
 function defaultNotebooks() {
-  return [{ id: 'journal', name: 'Journal', type: 'daily', icon: '📔', color: '#7c3aed', pinned: false, order: 0, builtin: true, updatedAt: 1, deleted: false }];
+  return [{ id: 'journal', name: 'Days', type: 'daily', icon: '🙂', color: '#e11d62', pinned: false, order: 0, builtin: true, updatedAt: 1, deleted: false }];
 }
 // Fill in anything an older saved copy doesn't have yet.
 function normalize(s) {
@@ -268,8 +268,10 @@ function normalize(s) {
   s.templates = Array.isArray(s.templates) ? s.templates : [];
   s.periods = Array.isArray(s.periods) ? s.periods : [];
   s.notebooks = Array.isArray(s.notebooks) ? s.notebooks : [];
-  // the Journal notebook is built in (its pages are the day notes from Wrap up); updatedAt 1 so devices don't duplicate it
+  // the Days notebook (id 'journal') is built in: its pages are the days from the Days section; updatedAt 1 so devices don't duplicate it
   if (!s.notebooks.some(function (n) { return n.id === 'journal'; })) s.notebooks.push(defaultNotebooks()[0]);
+  const daysNb = s.notebooks.find(function (n) { return n.id === 'journal'; });      // it was called Journal until v0.23 (named = you chose the name yourself)
+  if (daysNb.name === 'Journal' && !daysNb.named) Object.assign(daysNb, { name: 'Days', icon: '🙂', color: '#e11d62' });
   s.notes = Array.isArray(s.notes) ? s.notes : [];
   s.dayActs = Array.isArray(s.dayActs) ? s.dayActs : defaultDayActs();
   s.library = Array.isArray(s.library) ? s.library : [];

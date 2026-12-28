@@ -9,8 +9,8 @@
      - bullet    1. numbered        - [ ] checkbox (tick it in the note)   ---  line
    Lists carry on when you press Enter (Enter on an empty item ends the list).
    Links become clickable. Voice typing, "Make task" from a line, search across all notes.
-   The built-in Journal notebook *is* the day note from Wrap up (state.days[...].note):
-   write in either place and it shows in both.
+   The built-in "Days" notebook (id 'journal') IS the Days section: each page has that day's
+   heading, text and what went good (state.days: main, note, good). Write in either place.
    Data: state.notebooks { id, name, type 'daily'|'page', icon, color, pinned, order },
          state.notes { id, nb, day 'YYYY-MM-DD' | null, text } (daily id = nb + '_' + day,
          page id = nb + '_page', so two devices never make two copies of the same page).
@@ -54,9 +54,12 @@ function setNoteText(nb, day, text) {
   n.updatedAt = now();
   save();
 }
+// All the words of a page (for searching, previews and "is anything written?"), and the page to read.
+function notePlain(nb, day) { return nb === 'journal' ? dayPlain(day) : noteText(nb, day); }
+function noteReadHTML(nb, day) { return nb === 'journal' ? dayPageHTML(day) : mdRender(noteText(nb, day)); }
 // Days with something written, oldest first.
 function writtenDays(nb) {
-  if (nb === 'journal') return state.days.filter(function (d) { return !d.deleted && /^\d{4}-\d{2}-\d{2}$/.test(d.id) && d.note && d.note.trim(); }).map(function (d) { return d.id; }).sort();
+  if (nb === 'journal') return state.days.filter(function (d) { return !d.deleted && DAY_KEY_RE.test(d.id) && dayWritten(d); }).map(function (d) { return d.id; }).sort();
   return state.notes.filter(function (n) { return n.nb === nb && !n.deleted && n.day && n.text.trim(); }).map(function (n) { return n.day; }).sort();
 }
 function keyToMs(k) { const p = k.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime(); }
@@ -140,6 +143,7 @@ let noteRestored = false;
 function renderNotes() {
   const wrap = $('notesWrap');
   if (!wrap) return;
+  dyFlush();                         // the Days notebook has the heading and "went good" boxes from days.js
   if (!noteRestored) {               // reopen the notebook you had open last time
     noteRestored = true;
     if (state.ui.noteLast && findNotebook(state.ui.noteLast)) { noteNb = state.ui.noteLast; noteDay = findNotebook(noteNb).type === 'daily' ? dayKey() : null; }
@@ -157,6 +161,7 @@ function renderNotes() {
   if (keepFocus && $('noteFindIn')) { $('noteFindIn').focus(); $('noteFindIn').setSelectionRange(caret, caret); }
   const ta = $('noteText');
   if (ta) { noteGrow(ta); }
+  growAll(wrap);
   const strip = document.querySelector('.ndays');
   if (strip) { const on = strip.querySelector('.on'); if (on) strip.scrollLeft = on.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2; }
 }
@@ -171,14 +176,16 @@ function notesHomeHTML() {
       '<span class="small">' + esc(nbMeta(nb)) + '</span></span>' +
       (nb.type === 'daily' && writtenDays(nb.id).indexOf(dayKey()) === -1 ? '<span class="nbdue">Write today</span>' : '') + '</button>';
   }
-  const pinned = nbs.filter(function (n) { return n.pinned; });
-  const daily = nbs.filter(function (n) { return !n.pinned && n.type === 'daily'; });
-  const pages = nbs.filter(function (n) { return !n.pinned && n.type === 'page'; });
+  const own = nbs.filter(function (n) { return n.id !== 'journal'; });
+  h += '<p class="label ndays-l">Your days <span>same as the Days section</span></p><div class="nbgroup ndays-g">' + row(findNotebook('journal')) + '</div>';
+  const pinned = own.filter(function (n) { return n.pinned; });
+  const daily = own.filter(function (n) { return !n.pinned && n.type === 'daily'; });
+  const pages = own.filter(function (n) { return !n.pinned && n.type === 'page'; });
   if (pinned.length) h += '<p class="label">Pinned</p><div class="nbgroup">' + pinned.map(row).join('') + '</div>';
   if (daily.length) h += '<p class="label">Daily notebooks</p><div class="nbgroup">' + daily.map(row).join('') + '</div>';
   if (pages.length) h += '<p class="label">Pages</p><div class="nbgroup">' + pages.map(row).join('') + '</div>';
-  if (!nbs.length) h += '<p class="small">No notebooks yet. Tap + New.</p>';
-  h += '<p class="small nhint">Daily notebooks have a page for every date (food, journal, gym). Pages are one long note.</p>';
+  if (!own.length) h += '<p class="small">No notebooks of your own yet. Tap + New.</p>';
+  h += '<p class="small nhint">Daily notebooks have a page for every date (food, gym, college). Pages are one long note.</p>';
   return h;
 }
 function noteSearchHTML(q) {
@@ -186,7 +193,7 @@ function noteSearchHTML(q) {
   const hits = [];
   liveNotebooks().forEach(function (nb) {
     if (nb.name.toLowerCase().indexOf(ql) !== -1) hits.push({ nb: nb, day: null, text: '', name: true, at: 1e15 });
-    const recs = nb.type === 'page' ? [{ day: null, r: noteRec(nb.id, null) }] : writtenDays(nb.id).map(function (d) { return { day: d, r: noteRec(nb.id, d) }; });
+    const recs = nb.type === 'page' ? [{ day: null, r: noteRec(nb.id, null) }] : writtenDays(nb.id).map(function (d) { return { day: d, r: nb.id === 'journal' ? { text: dayPlain(d) } : noteRec(nb.id, d) }; });
     recs.forEach(function (x) {
       if (!x.r) return;
       const i = x.r.text.toLowerCase().indexOf(ql);
@@ -230,14 +237,28 @@ function notebookHTML() {
   if (noteWeek) return h + noteWeekHTML(nb);
   const d = new Date(keyToMs(noteDay));
   h += '<h3 class="ndate">' + d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }) + (noteDay === today ? ' <span class="small">today</span>' : '') + '</h3>';
+  if (nb.id === 'journal') return h + dayNoteHTML(nb, noteDay) + notePrevHTML(nb, days);
   h += noteEditorHTML(nb, noteDay);
+  return h + notePrevHTML(nb, days);
+}
+// A page of the Days notebook: mood and activities (tap to change them), heading, text, what went good.
+function dayNoteHTML(nb, k) {
+  const e = dayEntry(k) || {};
+  const did = (e.did || []).map(findDayAct).filter(Boolean);
+  const future = k > dayKey();
+  return '<div class="dy-ed ndaybox" data-day="' + k + '">' + (future ? '' : '<button class="ndaymood" data-action="dyopen" data-day="' + k + '"' + dyMoodStyle(e) + '>' +
+      (e.mood ? '<b>' + MOODS[e.mood - 1] + ' ' + DAY_MOOD_NAMES[e.mood - 1] + '</b>' : '<b>How was it?</b>') + '<span>' + did.map(function (a) { return esc(a.icon + ' ' + a.name); }).join(' · ') + '</span></button>') +
+    dyTitleHTML(e) + '</div>' + noteEditorHTML(nb, k) + '<div class="dy-ed ndaybox" data-day="' + k + '">' + dyGoodHTML(e) + '</div>';
+}
+function notePrevHTML(nb, days) {
+  let h = '';
   // the last written day before this one, faded, for reference (and to copy from)
   const prev = days.filter(function (k) { return k < noteDay; }).pop();
   if (prev) {
     const pd = new Date(keyToMs(prev));
     const label = prev === dayKey(addDays(keyToMs(noteDay), -1)) ? 'Yesterday' : pd.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
-    if (!noteText(nb.id, noteDay).trim()) h += '<button class="btn small ncopy" data-action="ncopy" data-from="' + prev + '">Copy ' + (label === 'Yesterday' ? 'yesterday' : label) + '</button>';
-    h += '<div class="nprev"><button class="nprev-h" data-action="nday" data-day="' + prev + '">' + esc(label) + ' · open</button><div class="nview faded">' + mdRender(noteText(nb.id, prev)) + '</div></div>';
+    if (nb.id !== 'journal' && !noteText(nb.id, noteDay).trim()) h += '<button class="btn small ncopy" data-action="ncopy" data-from="' + prev + '">Copy ' + (label === 'Yesterday' ? 'yesterday' : label) + '</button>';
+    h += '<div class="nprev"><button class="nprev-h" data-action="nday" data-day="' + prev + '">' + esc(label) + ' · open</button><div class="nview faded">' + noteReadHTML(nb.id, prev) + '</div></div>';
   }
   return h;
 }
@@ -247,10 +268,10 @@ function noteWeekHTML(nb) {
   for (let i = 0; i < 7; i++) {
     const d = addDays(start, i);
     const k = dayKey(d);
-    const t = noteText(nb.id, k);
+    const t = notePlain(nb.id, k);
     h += '<button class="nwday' + (t.trim() ? '' : ' empty') + (k === dayKey() ? ' today' : '') + '" data-action="nopenday" data-day="' + k + '">' +
       '<span class="nwd">' + new Date(d).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' }) + '</span>' +
-      (t.trim() ? '<div class="nview">' + mdRender(t) + '</div>' : '<span class="small">Nothing written. Tap to write.</span>') + '</button>';
+      (t.trim() ? '<div class="nview">' + noteReadHTML(nb.id, k) + '</div>' : '<span class="small">Nothing written. Tap to write.</span>') + '</button>';
   }
   return h + '</div><div class="row"><button class="btn small" data-action="nweekstep" data-d="-1">‹ Previous week</button><button class="btn small" data-action="nweekstep" data-d="1">Next week ›</button></div>';
 }
@@ -276,11 +297,11 @@ function noteEditorHTML(nb, day) {
       voice +
       '<button class="ntool wide" data-action="ntask" title="Make a task from the line the cursor is on">→ Task</button>' +
       '<button class="ntool done" data-action="ndone">Done</button></div>' +
-    '<textarea class="ntext" id="noteText" placeholder="' + (day ? 'Write about this day…' : 'Start writing…') + '" aria-label="Note" spellcheck="true">' + esc(text) + '</textarea>' + foot;
+    '<textarea class="ntext" id="noteText" placeholder="' + (nb.id === 'journal' ? 'A line or two about it, or as much as you like…' : day ? 'Write about this day…' : 'Start writing…') + '" aria-label="Note" spellcheck="true">' + esc(text) + '</textarea>' + foot;
 }
 
 // ---------- typing ----------
-function noteGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.max(220, ta.scrollHeight + 4) + 'px'; }
+function noteGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.max(noteNb === 'journal' ? 110 : 220, ta.scrollHeight + 4) + 'px'; }
 function noteSaveNow() {
   clearTimeout(noteSaveT);
   const ta = $('noteText');
@@ -547,9 +568,9 @@ function nbSheetHTML() {
     '<p class="label">Colour</p><div class="lswatches">' + NB_COLORS.map(function (c) {
       return '<button class="sw' + (d.color === c ? ' on' : '') + '" style="background:' + c + '" data-action="nbcolor" data-c="' + c + '" aria-label="Colour ' + c + '"></button>';
     }).join('') + '</div>' +
-    '<div class="pickrow wrap"><button class="pick' + (d.pinned ? ' on' : '') + '" data-action="nbpin">📌 Pinned to the top</button></div>' +
+    (d.builtin ? '' : '<div class="pickrow wrap"><button class="pick' + (d.pinned ? ' on' : '') + '" data-action="nbpin">📌 Pinned to the top</button></div>') +
     (!isNew && !d.builtin ? '<div class="row"><button class="btn danger" data-action="nbdelete">Delete notebook…</button></div>' : '') +
-    (d.builtin ? '<p class="small">Journal is built in: it holds the day notes you write in Wrap up on the Tasks page, and they show here too.</p>' : '');
+    (d.builtin ? '<p class="small">This one is built in: it shows what you write in the Days section and in Wrap up. Write in any of them, it\'s the same page.</p>' : '');
 }
 actions.nbnew = function () { nbDraft = { name: '', type: 'daily', icon: '📝', color: NB_COLORS[1], pinned: false }; openSheet({ type: 'nbsheet' }, nbSheetHTML()); setTimeout(function () { if ($('nbName')) $('nbName').focus(); }, 60); };
 actions.nbsettings = function () { nbDraft = Object.assign({}, findNotebook(noteNb)); openSheet({ type: 'nbsheet' }, nbSheetHTML()); };
@@ -571,7 +592,7 @@ actions.nbsave = function () {
     noteWeek = false;
   } else {
     const nb = state.notebooks.find(function (n) { return n.id === nbDraft.id; });
-    Object.assign(nb, { name: name, icon: nbDraft.icon, color: nbDraft.color, pinned: nbDraft.pinned, updatedAt: now() });
+    Object.assign(nb, { name: name, icon: nbDraft.icon, color: nbDraft.color, pinned: nbDraft.pinned, named: true, updatedAt: now() });
   }
   save();
   closeSheet();
@@ -607,7 +628,7 @@ actions.noteopen = function (el) {
 function notesOnDay(d) {
   const k = dayKey(d);
   return liveNotebooks().filter(function (nb) { return nb.type === 'daily'; }).map(function (nb) {
-    const t = noteText(nb.id, k);
+    const t = notePlain(nb.id, k);
     return t.trim() ? { nb: nb, text: t } : null;
   }).filter(Boolean);
 }
@@ -621,4 +642,4 @@ function calNotesHTML(d) {
   }).join('') + '</div>';
 }
 
-window.addEventListener('resize', function () { if (typeof view !== 'undefined' && view === 'notes' && document.activeElement && document.activeElement.id !== 'noteText') renderNotes(); });
+window.addEventListener('resize', function () { if (typeof view !== 'undefined' && view === 'notes' && document.activeElement && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) renderNotes(); });

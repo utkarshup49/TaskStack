@@ -184,7 +184,8 @@ function dyHomeHTML() {
       '<button class="dy-head" data-action="dyyear"><h2>Two-tap day</h2><span>' + new Date().getFullYear() + ' ' + CHEVRON_SVG + '</span></button>' +
       dyStripHTML() +
       '<h3 class="dy-q">' + (today ? 'How is today?' : 'How was ' + esc(ctDate(keyToMs(k))) + '?') + '</h3>' +
-      dayEditorHTML(k) + '</div>';
+      dayEditorHTML(k) +
+      '<button class="linkbtn dy-tonotes" data-action="noteopen" data-nb="journal" data-day="' + k + '">Read all your days in Notes</button></div>';
 }
 function renderDays(force) {
   const w = $('daysWrap');
