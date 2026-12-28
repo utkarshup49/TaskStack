@@ -229,7 +229,7 @@ function wrapSheetHTML() {
     '<div class="moods">' + MOODS.map(function (m, i) {
       return '<button class="' + (d.mood === i + 1 ? 'on' : '') + '" data-action="wrapmood" data-m="' + (i + 1) + '" aria-label="Mood ' + (i + 1) + ' of 5">' + m + '</button>';
     }).join('') + '</div>' +
-    '<textarea class="text-input" id="wrapNote" placeholder="One line about today (optional)">' + esc(d.note || '') + '</textarea>' +
+    '<textarea class="text-input growbox" id="wrapNote" placeholder="A line or two about today (optional)">' + esc(d.note || '') + '</textarea>' +
     '<div class="row"><button class="btn" data-action="close">Later</button><button class="btn primary" data-action="wrapfinish">Done for today</button></div>';
 }
 function saveWrapNote() { if ($('wrapNote')) setDay(dayKey(), { note: $('wrapNote').value.trim() }); }

@@ -336,7 +336,7 @@ actions.phopen = function () { closeSheet(); setTimeout(function () { doShortcut
 window.appEvent = function (name, data) {
   if (name === 'launch') appLaunches();
   else if (name === 'actions') appQueue();
-  else if (name === 'leave') appPush();           // sent before the page itself notices it's being left
+  else if (name === 'leave') { dyFlush(); noteSaveNow(); appPush(); }           // sent before the page itself notices it's being left
   else if (name === 'speech') appSpeechEvent(JSON.parse(data));
   else if (name === 'phone') { readAppInfo(); phoneNews(); healthAsk(); }
   else if (name === 'health') healthNews(JSON.parse(data));
