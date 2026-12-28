@@ -297,11 +297,11 @@ function searchWritten(ql) {
     const k = LIB_KINDS.find(function (l) { return l.id === x.kind; });
     out.push({ label: x.title, hint: 'Library · ' + (k ? k.name : ''), run: function () { dyPage = 'library'; showView('days'); openLibSheet(x); } });
   });
-  state.days.filter(function (d) { return !d.deleted && DAY_KEY_RE.test(d.id) && has(d.main); }).sort(function (a, b) { return a.id < b.id ? 1 : -1; }).slice(0, 5).forEach(function (d) {
-    out.push({ label: d.main, hint: 'Day · ' + ctDate(keyToMs(d.id)), run: function () { showView('days'); openDaySheet(d.id); } });
+  state.days.filter(function (d) { return !d.deleted && DAY_KEY_RE.test(d.id) && dayWritten(d) && has(dayPlain(d.id)); }).sort(function (a, b) { return a.id < b.id ? 1 : -1; }).slice(0, 6).forEach(function (d) {
+    out.push({ label: has(d.main) ? d.main : snip(dayPlain(d.id)), hint: 'Day · ' + ctDate(keyToMs(d.id)), run: function () { showView('days'); openDaySheet(d.id); } });
   });
   const notes = [];
-  liveNotebooks().forEach(function (nb) {
+  liveNotebooks().filter(function (nb) { return nb.id !== 'journal'; }).forEach(function (nb) {      // days are found above
     (nb.type === 'page' ? [null] : writtenDays(nb.id)).forEach(function (day) {
       const text = noteText(nb.id, day);
       if (has(text)) notes.push({ nb: nb, day: day, text: text });
