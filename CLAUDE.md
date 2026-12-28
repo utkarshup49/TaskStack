@@ -72,6 +72,7 @@ js/notes.js            Notes (v0.16): notebooks (Daily = a page per date, Page =
                        plain-text editor with a small markdown subset + read view, copy previous day, line → task, voice typing,
                        streaks, notes in the Calendar day card (calNotesHTML)
 js/days.js             Days (v0.21): two-tap day (mood + activities + main line), last-7-days strip, day sheet, edit activities
+js/dayscal.js          Days → Calendar (v0.23): month of what went good (star, words in the square on 900px+) + the list under it
 js/dayyear.js          Days: the year grid (portrait on phones, landscape from 700px, CSS only) + activity highlight / average mood
 js/library.js          Days → Library: movies, shows, books, games (Now / Next / Done), linked to days
 js/memories.js         Days: the memories card
@@ -97,7 +98,7 @@ manifest.webmanifest   install-as-app info
 `grep -ho "^function [A-Za-z0-9_]*\|^const [A-Za-z0-9_]*\|^let [A-Za-z0-9_]*" js/*.js | awk '{print $2}' | sort | uniq -d` (must print nothing),
 and give new CSS classes names no other section uses (check with grep first).
 Scripts are plain `<script>` tags sharing globals, loaded in this order:
-core, app, repeat, lists, remind, matrix, tasks, calendar, calplus, tasksplus, focus, habits, colortracker, kinds, ctstats, ctview, ctcharts, ctlog, ctexport, phone, health, notes, plan, days, dayyear, library, memories, autohabits, fresh, yearwrap, profile, telegram, navbar, sync, main. Top-level names must be unique across files.
+core, app, repeat, lists, remind, matrix, tasks, calendar, calplus, tasksplus, focus, habits, colortracker, kinds, ctstats, ctview, ctcharts, ctlog, ctexport, phone, health, notes, plan, days, dayscal, dayyear, library, memories, autohabits, fresh, yearwrap, profile, telegram, navbar, sync, main. Top-level names must be unique across files.
 Click handlers are registered as `actions.<name> = function (el, e) {...}` and triggered by `data-action="<name>"`.
 
 ## Must-do on every change
@@ -154,17 +155,20 @@ Click handlers are registered as `actions.<name> = function (el, e) {...}` and t
   Worker API: POST /sync, /status, /test, /unlink (JSON with `key`), POST /tg (Telegram webhook), GET /setup?key=SETUP_KEY. One KV key "store".
   If you change what the app sends, change worker.js too and tell Utkarsh to redeploy it.
 - Someday tasks have no date and are hidden from Today, the Matrix and Calendar (a folded group at the bottom of Tasks). Setting a date clears `someday`.
-- `state.days`: { id: "YYYY-MM-DD" (planned, wrapped, mood 1-5, note) or "wYYYY-MM-DD" = week starting that Monday (reviewed, note) }. The Notes "Journal" notebook IS this: its pages read/write `dayEntry(day).note`, so Wrap up and Notes show the same text.
+- `state.days`: { id: "YYYY-MM-DD" (planned, wrapped, mood 1-5, note) or "wYYYY-MM-DD" = week starting that Monday (reviewed, note) }. The Notes "Days" notebook (id `journal`, called Journal before v0.23) IS this: Days, Notes and Wrap up all edit the same entry.
 - Sessions also store `distractions` and `listId`.
 - Notes (v0.16): `state.notebooks` = { id, name, type 'daily'|'page', icon (emoji), color, pinned, order, builtin }; `journal` is built in
   (normalize re-adds it). `state.notes` = { id: nb + '_' + "YYYY-MM-DD" (daily) or nb + '_page', nb, day, text }. Journal text lives in
   state.days, never in state.notes. Use `noteText(nb, day)` / `setNoteText(nb, day, text)`. Text is plain markdown: # / ## headings,
   - bullets, 1. numbers, - [ ] / - [x] boxes, > quote, ---, **bold**, *italic*, ~~strike~~, links. Days are normal midnight days.
   Settings (sync): calNotes (laptop day card, default on), calNotesPhone (phone day sheet, default off). Device ui: noteLast.
-- Days (v0.21): lives in `state.days` entries: `mood` 1-5 (shared with Wrap up), `did` [activity ids], `main` (one line), `note` (= Journal).
+- Days (v0.21): lives in `state.days` entries: `mood` 1-5 (shared with Wrap up), `did` [activity ids], `main` (the heading, one line), `note` (the text), `good` (one good thing per line).
   `state.dayActs` = { id, name, icon, order, lib: null | 'watch' | 'book' | 'game' }. `state.library` = { id, title, kind movie|show|book|game,
   status next|now|done, rating 0-5, note, days [dayKey] }. Naming an item on a day ticks the matching activity (`libTickAct`).
-  Page state: `dyPage` home | year | library, `dySel`. Typed text goes through `dyPending` / `dyFlush()`: call `dyFlush()` before any redraw.
+  v0.23: `dayPlain(k)` = all words of a day, `dayPageHTML(k)` = the day to read, `dyTitleHTML` / `dyGoodHTML` = the boxes used in Days AND Notes
+  (`data-dy` main | note | good inside `.dy-ed[data-day]`). In Notes use `notePlain()` / `noteReadHTML()`, not `noteText()`, when showing any notebook.
+  Text boxes with class `growbox` grow with the text (CSS field-sizing, `growAll(root)` after drawing for older browsers).
+  Page state: `dyPage` home | year | cal | library, `dySel`. Typed text goes through `dyPending` / `dyFlush()`: call `dyFlush()` before any redraw.
   `dyFacts(k)` = what the app already knows about a day (tasks, habits, tracker), so nothing has to be typed twice.
   Tone: Days must stay free of guilt: no overdue tasks, no broken streaks, no red counts. Memories skip days rated 1-2 and never quote the
   Journal text of an unrated day. Mood colours are `--mood1..5` (red, orange, yellow, green, blue).
