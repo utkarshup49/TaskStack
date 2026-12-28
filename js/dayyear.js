@@ -45,7 +45,7 @@ function yearGridHTML(back) {
       const label = ctDate(new Date(year, m, d).getTime());
       cells += '<button class="dy-c' + (e.mood ? ' m' + e.mood : '') + (!e.mood && (dyFilled(e) || known[k]) ? ' some' : '') + (k === today ? ' today' : '') +
         (dyHit && (e.did || []).indexOf(dyHit) !== -1 ? ' hit' : '') + '" ' + pos + ' data-action="dyopen" data-day="' + k + '" aria-label="' + esc(label + (e.mood ? ', ' + DAY_MOOD_NAMES[e.mood - 1] : '')) + '"' +
-        (hover ? tipAttr(label, e.mood ? DAY_MOOD_NAMES[e.mood - 1] : 'Not rated', (e.main || '').trim(), did.join(', ')) : '') + '></button>';
+        (hover ? tipAttr(label, e.mood ? DAY_MOOD_NAMES[e.mood - 1] : 'Not rated', (e.main || '').trim(), dyGoodLines(e).length ? '🌟 ' + dyGoodLines(e).join(', ') : '', did.join(', ')) : '') + '></button>';
     }
   }
   [1, 5, 10, 15, 20, 25, 31].forEach(function (d) { cells += '<small class="dy-num" style="--d:' + d + '">' + d + '</small>'; });
