@@ -118,7 +118,7 @@ function dyFacts(k) {
 // The part you write: heading, a line or two (or as much as you like), what went good. All optional.
 function dyWriteHTML(e) {
   return '<div class="dy-write">' + dyTitleHTML(e) +
-    '<textarea class="growbox dy-note" data-dy="note" rows="3" placeholder="A line or two about it" aria-label="About the day">' + esc(e.note || '') + '</textarea></div>';
+    '<textarea class="growbox dy-note" data-dy="note" rows="3" placeholder="A line or two about it" aria-label="About the day">' + esc(e.note || '') + '</textarea></div>' + dyGoodHTML(e);
 }
 function dayEditorHTML(k) {
   const e = dayEntry(k) || {};
