@@ -191,7 +191,7 @@ function renderDays(force) {
   if (!w || (typeof view !== 'undefined' && view !== 'days' && !force)) return;
   // a sync finishing in the background must not take the keyboard away mid-word
   if (!force && w.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  const pages = [['home', 'Days']];
+  const pages = [['home', 'Days'], ['cal', 'Calendar']];
   if (typeof libraryHTML === 'function') pages.push(['library', 'Library']);
   const seg = pages.length > 1 ? '<div class="seg dy-pages" role="group" aria-label="Days, Calendar or Library">' + pages.map(function (p) {
     const on = p[0] === dyPage || (p[0] === 'home' && dyPage === 'year');
@@ -200,12 +200,14 @@ function renderDays(force) {
   const hasYear = typeof yearGridHTML === 'function';
   let body;
   if (dyPage === 'library' && typeof libraryHTML === 'function') body = libraryHTML();
+  else if (dyPage === 'cal') body = dyCalHTML();
   else if (dyPage === 'year' && hasYear && !dyWide()) body = yearGridHTML(true);
   else {
     const mem = typeof memoryCardHTML === 'function' ? memoryCardHTML() : '';
     // phone: day, then memories. Wide screen: day on the left; the year and memories on the right.
     body = '<div class="dy-cols"><div class="dy-left">' + dyHomeHTML() + '</div><div class="dy-right">' + (hasYear && dyWide() ? yearGridHTML(false) : '') + mem + '</div></div>';
   }
+  w.classList.toggle('dy-calpage', dyPage === 'cal');
   w.innerHTML = seg + body;
   growAll(w);
 }
