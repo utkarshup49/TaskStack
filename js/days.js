@@ -2,32 +2,36 @@
    Days (v0.21): the two-tap day.
    Tap 1 = how the day was (5 moods, each with its own colour).
    Tap 2 = what you did (Studied, Sport, Watched...).
-   Under that: one line for the main thing, and "Write more" if you want.
+   Under that, all optional: a heading for the day, a line or two about it,
+   and what went good.
+   The same page shows in Notes, in the "Days" notebook (id 'journal').
+   Write in either place.
    It works on empty days too: no score, no overdue tasks, nothing red.
 
    Everything is kept in state.days (one entry per date, synced):
      mood 1-5 (the same mood as Wrap up), did [activity ids],
-     main (one line), note (the same text as the Journal notebook).
+     main (the heading), note (the text: Wrap up writes here too),
+     good (what went good, one thing per line).
    state.dayActs = the activities you can tap: { id, name, icon, order, lib }.
      lib = 'watch' | 'book' | 'game': that activity can name a Library item.
 
    This file: the page, the last-7-days strip, the editor, the day sheet,
-   editing activities. dayyear.js = the year grid, memories.js = memories,
+   editing activities. dayscal.js = the month calendar of good things,
+   dayyear.js = the year grid, memories.js = memories,
    library.js = films, shows, books and games.
    ========================================================= */
 
 const DAY_MOOD_NAMES = ['Awful', 'Bad', 'Okay', 'Good', 'Great'];
 const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
-let dyPage = 'home';        // 'home' | 'year' | 'library'
+let dyPage = 'home';        // 'home' | 'year' | 'cal' | 'library'
 let dySel = null;           // the day being filled in on the page (null = today)
-let dyMoreFor = null;       // the day whose "Write more" box is open
-let dyPending = null;       // typed but not saved yet: { day, main?, note? }
+let dyPending = null;       // typed but not saved yet: { day, main?, note?, good? }
 let dySaveT = 0;
 
 function liveDayActs() { return (state.dayActs || []).filter(function (a) { return !a.deleted; }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); }
 function findDayAct(id) { return (state.dayActs || []).find(function (a) { return a.id === id; }); }
 function dySelDay() { return dySel || dayKey(); }
-function dyFilled(e) { return !!(e && (e.mood || (e.did || []).length || (e.main || '').trim() || (e.note || '').trim())); }
+function dyFilled(e) { return !!(e && (e.mood || (e.did || []).length || (e.main || '').trim() || (e.note || '').trim() || (e.good || '').trim())); }
 function dyWide() { return window.innerWidth >= 1100; }
 
 // ---------- saving what you type ----------
@@ -36,24 +40,60 @@ function dyFlush() {
   if (!dyPending) return;
   const p = dyPending;
   dyPending = null;
-  const patch = {};
-  if (p.main !== undefined) patch.main = p.main;
-  if (p.note !== undefined) patch.note = p.note;
+  const patch = Object.assign({}, p);
+  delete patch.day;
   setDay(p.day, patch);
 }
 document.addEventListener('input', function (e) {
+  if (e.target.classList && e.target.classList.contains('growbox')) growBox(e.target);
   const what = e.target.dataset ? e.target.dataset.dy : null;
-  if (what !== 'main' && what !== 'note') return;
+  if (what !== 'main' && what !== 'note' && what !== 'good') return;
   const day = e.target.closest('.dy-ed').dataset.day;
   if (dyPending && dyPending.day !== day) dyFlush();
   dyPending = dyPending || { day: day };
-  dyPending[what] = e.target.value;
+  dyPending[what] = what === 'main' ? e.target.value.replace(/\s*\n\s*/g, ' ') : e.target.value;      // a heading is one line, also when pasted
   clearTimeout(dySaveT);
   dySaveT = setTimeout(dyFlush, 500);
 });
 document.addEventListener('focusout', function (e) { if (e.target.dataset && e.target.dataset.dy) dyFlush(); });
-document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.dy === 'main') e.target.blur(); });
+// Enter in the heading goes on to the text under it.
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter' || e.isComposing || !e.target.dataset || e.target.dataset.dy !== 'main') return;
+  e.preventDefault();
+  const next = e.target.closest('.dy-ed').querySelector('.dy-note') || $('noteText');
+  if (next) next.focus(); else e.target.blur();
+});
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') dyFlush(); });
 window.addEventListener('pagehide', dyFlush);
+
+// ---------- boxes that grow while you write ----------
+// Newer browsers do it in CSS (field-sizing). Older ones get their height set here.
+const GROWS_ITSELF = !!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
+function growBox(el) {
+  if (GROWS_ITSELF || !el.offsetParent) return;
+  const box = el.closest('#sheet') || $('main'), y = box.scrollTop;
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 2 + 'px';
+  box.scrollTop = y;                                   // measuring must not make the page jump
+}
+function growAll(root) { root.querySelectorAll('.growbox').forEach(growBox); }
+
+// ---------- what is written on a day (the Notes section reads these too) ----------
+function dayWritten(e) { return !!(e && ((e.main || '').trim() || (e.note || '').trim() || (e.good || '').trim())); }
+// Everything on it as plain text, for searching and previews.
+function dayPlain(k) { const e = dayEntry(k) || {}; return [e.main, e.note, e.good].filter(function (t) { return (t || '').trim(); }).join('\n'); }
+// The day as a page to read.
+function dayPageHTML(k) {
+  const e = dayEntry(k) || {}, good = dyGoodLines(e);
+  return ((e.main || '').trim() ? '<h4 class="nh1">' + (e.mood ? MOODS[e.mood - 1] + ' ' : '') + esc(e.main) + '</h4>' : '') + ((e.note || '').trim() ? mdRender(e.note) : '') +
+    (good.length ? '<ul class="dy-goodread">' + good.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul>' : '');
+}
+function dyTitleHTML(e) {
+  return '<textarea class="growbox dy-title" data-dy="main" rows="1" maxlength="140" placeholder="Give the day a heading" aria-label="Heading for the day (optional)" enterkeyhint="next">' + esc(e.main || '') + '</textarea>';
+}
+function dyGoodHTML(e) {
+  return '<label class="dy-good"><span>🌟 What went good</span><textarea class="growbox" data-dy="good" rows="1" placeholder="One good thing, however small">' + esc(e.good || '') + '</textarea></label>';
+}
 
 // ---------- what the app already knows about a day (nothing to type) ----------
 function dyFacts(k) {
@@ -75,6 +115,11 @@ function dyFacts(k) {
 }
 
 // ---------- the editor (same one on the page and in the day sheet) ----------
+// The part you write: heading, a line or two (or as much as you like), what went good. All optional.
+function dyWriteHTML(e) {
+  return '<div class="dy-write">' + dyTitleHTML(e) +
+    '<textarea class="growbox dy-note" data-dy="note" rows="3" placeholder="A line or two about it" aria-label="About the day">' + esc(e.note || '') + '</textarea></div>';
+}
 function dayEditorHTML(k) {
   const e = dayEntry(k) || {};
   const did = e.did || [];
@@ -83,24 +128,21 @@ function dayEditorHTML(k) {
     const on = e.mood === i + 1;
     return '<button class="dy-mood' + (on ? ' on' : '') + '" style="--mc:var(--mood' + (i + 1) + ')" data-action="dymood" data-m="' + (i + 1) + '" aria-pressed="' + on + '"><span>' + m + '</span><small>' + DAY_MOOD_NAMES[i] + '</small></button>';
   }).join('') + '</div>';
-  if (!open) return h + '<p class="small dy-hint">Tap one. That\'s enough for a day.</p></div>';
+  if (!open) return h + '<p class="small dy-hint">Tap one. That\'s enough for a day.</p>' + dyWriteHTML(e) + '</div>';
   const maybe = dayGuesses(k);                       // autohabits.js: what ColorTracker already knows
   h += '<div class="dy-acts" role="group" aria-label="What did you do?">' + liveDayActs().map(function (a) {
     const on = did.indexOf(a.id) !== -1;
     return '<button class="dy-act' + (on ? ' on' : maybe[a.id] ? ' maybe' : '') + '" data-action="dyact" data-id="' + a.id + '" aria-pressed="' + on + '"' + (!on && maybe[a.id] ? ' title="It\'s in ColorTracker that day"' : '') + '><span>' + esc(a.icon) + '</span>' + esc(a.name) + '</button>';
   }).join('') + '<button class="dy-act dy-actedit" data-action="dyacts">Edit</button></div>';
   if (typeof libDayHTML === 'function') h += libDayHTML(k, did);
-  h += '<input class="text-input dy-main" data-dy="main" maxlength="140" value="' + esc(e.main || '') + '" placeholder="Main thing you did, e.g. played badminton" aria-label="The main thing you did" enterkeyhint="done">';
-  if (dyMoreFor === k || (e.note || '').trim()) {
-    h += '<textarea class="text-input dy-note" data-dy="note" placeholder="Write more. This is the same page as your Journal." aria-label="More about the day">' + esc(e.note || '') + '</textarea>';
-  } else h += '<button class="linkbtn dy-more" data-action="dymore">Write more</button>';
+  h += dyWriteHTML(e);
   const facts = dyFacts(k);
   if (facts.length) h += '<p class="small dy-facts">Also that day: ' + facts.map(esc).join(' · ') + '</p>';
   return h + '</div>';
 }
 // Redraw after a tap, wherever the editor is showing.
 function dyRefresh() {
-  if (sheetCtx && sheetCtx.type === 'day') refreshSheet(daySheetHTML(sheetCtx.day));
+  if (sheetCtx && sheetCtx.type === 'day') { refreshSheet(daySheetHTML(sheetCtx.day)); growAll($('sheet')); }
   renderDays(true);
 }
 function dyDayOf(el) { return el.closest('.dy-ed').dataset.day; }
@@ -121,14 +163,6 @@ actions.dyact = function (el) {
   setDay(k, { did: did });
   dyRefresh();
 };
-actions.dymore = function (el) {
-  dyMoreFor = dyDayOf(el);
-  dyFlush();
-  dyRefresh();
-  const box = document.querySelector((sheetCtx && sheetCtx.type === 'day' ? '#sheet' : '#daysWrap') + ' .dy-note');
-  if (box) box.focus();
-};
-
 // ---------- the page ----------
 function dyStripHTML() {
   const sel = dySelDay();
@@ -159,7 +193,7 @@ function renderDays(force) {
   if (!force && w.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   const pages = [['home', 'Days']];
   if (typeof libraryHTML === 'function') pages.push(['library', 'Library']);
-  const seg = pages.length > 1 ? '<div class="seg dy-pages" role="group" aria-label="Days or Library">' + pages.map(function (p) {
+  const seg = pages.length > 1 ? '<div class="seg dy-pages" role="group" aria-label="Days, Calendar or Library">' + pages.map(function (p) {
     const on = p[0] === dyPage || (p[0] === 'home' && dyPage === 'year');
     return '<button class="' + (on ? 'on' : '') + '" data-action="dypage" data-p="' + p[0] + '" aria-pressed="' + on + '">' + p[1] + '</button>';
   }).join('') + '</div>' : '';
@@ -173,6 +207,7 @@ function renderDays(force) {
     body = '<div class="dy-cols"><div class="dy-left">' + dyHomeHTML() + '</div><div class="dy-right">' + (hasYear && dyWide() ? yearGridHTML(false) : '') + mem + '</div></div>';
   }
   w.innerHTML = seg + body;
+  growAll(w);
 }
 let dyWasWide = dyWide();
 window.addEventListener('resize', function () { if (dyWide() !== dyWasWide) { dyWasWide = dyWide(); renderDays(); } });
@@ -180,7 +215,7 @@ window.addEventListener('resize', function () { if (dyWide() !== dyWasWide) { dy
 function dyGo(page) { dyFlush(); dyPage = page; renderDays(true); $('main').scrollTop = 0; }
 actions.dypage = function (el) { dyGo(el.dataset.p); };
 actions.dyyear = function () { if (typeof yearGridHTML === 'function' && !dyWide()) dyGo('year'); };
-actions.dysel = function (el) { dyFlush(); dySel = el.dataset.day === dayKey() ? null : el.dataset.day; dyMoreFor = null; renderDays(true); };
+actions.dysel = function (el) { dyFlush(); dySel = el.dataset.day === dayKey() ? null : el.dataset.day; renderDays(true); };
 
 // ---------- one day, as a sheet (opened from the year grid or a memory) ----------
 function daySheetHTML(k) {
@@ -191,7 +226,8 @@ function daySheetHTML(k) {
 function openDaySheet(k) {
   if (k > dayKey()) return;
   dyFlush();
-  openSheet({ type: 'day', day: k, onClose: function () { dyFlush(); renderDays(true); } }, daySheetHTML(k));
+  openSheet({ type: 'day', day: k, onClose: function () { dyFlush(); renderDays(true); if (view === 'notes') renderNotes(); } }, daySheetHTML(k));
+  growAll($('sheet'));
 }
 actions.dyopen = function (el) { if (typeof tipHide === 'function') tipHide(); openDaySheet(el.dataset.day); };
 
