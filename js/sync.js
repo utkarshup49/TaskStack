@@ -145,6 +145,7 @@ function canLeavePage() {
 }
 // The 1-hour sign-in ran out. auto = the app just opened or came back on screen (user isn't mid-tap).
 function renewToken(auto) {
+  if (IN_APP) { if (navigator.onLine) appRenew(); else setSyncStatus('offline'); return; }
   const allowed = sync.signedIn && !sync.needsTap && navigator.onLine && now() - (sync.lastAutoAuth || 0) > AUTO_RENEW_GAP;
   if (auto && allowed && canLeavePage()) { googleSignIn('silent'); return; }
   setSyncStatus('reconnect');
