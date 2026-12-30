@@ -9,8 +9,10 @@
      delete), install tips, keyboard shortcuts, what's new
    ========================================================= */
 
-const APP_VERSION = '0.23';
+const APP_VERSION = '0.24';
 const WHATS_NEW = [
+  'Android app 1.1: the Habits and Two-tap day widgets show the date, with arrows to go back up to two weeks and tick what you missed. Tap the date to come back to today.',
+  'Android app: Chrome no longer pops up when you open it. If the Google sign-in ran out, the cloud turns red: tap it when you want to sync.',
   'Days and Notes are one now: Notes has a "Days" notebook in its own colour (it was called Journal). Write in either place, it is the same page.',
   'Give a day a heading, write a line or two under it, and note what went good. All optional.',
   'Days → Calendar: the month in your mood colours, a star on days with something good, and a list of the good things.',

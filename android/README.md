@@ -23,10 +23,11 @@ phone tracking, sleep and workouts from a watch, sharing into it.
 4. Raise `versionCode` in app/build.gradle.kts for every APK that is given out, then attach it to a GitHub release as `TaskStack.apk`
    (Claude can't create releases; Utkarsh does it: repo → Releases → Draft a new release) and set `APP_DOWNLOAD` in js/app.js.
 
-## One-time: sign in without the browser (Utkarsh, about 3 minutes)
-Without this, sign-in works through the browser and a small browser page flashes up about once an hour of use. With it, the phone does it silently.
-1. Open https://console.cloud.google.com/apis/credentials and pick the project TaskStack already uses.
+## One-time: sign in without the browser (Utkarsh, about 3 minutes, works on the phone too)
+Google keys last one hour. Without this step the cloud button turns red when one runs out, and a tap on it renews it through the browser.
+With it, the phone renews keys silently and sync just stays on. Nothing has to be changed in the code: the app tries the silent way by itself.
+1. Open https://console.cloud.google.com/apis/credentials and pick the project TaskStack already uses (its number is 118777867394).
 2. Create credentials → OAuth client ID → Application type: **Android**.
 3. Package name: `io.github.utkarshup49.taskstack`
 4. SHA-1: `69:C3:CF:DA:E6:3A:D9:4B:46:A8:ED:2C:93:8A:46:F0:05:7A:AE:2A`
-5. Create. Then set `ANDROID_KEY = true` in js/app.js, raise `CACHE_NAME` and push.
+5. Create. Google can take from 5 minutes to a few hours to switch it on.

@@ -196,6 +196,10 @@ Click handlers are registered as `actions.<name> = function (el, e) {...}` and t
 - Phone use and health data stay on the phone. Only blocks painted into ColorTracker sync.
 - Sign-in: the browser can report "closed" before OR after it delivers the real answer, so `sync.asked` keeps every open request for 30 minutes and a bare
   "closed" only counts if nothing follows within 2.5 s. An answer nobody asked for is never taken silently: it shows the account and asks (`appUnknownAnswer`).
+- **The app never opens the browser by itself** (Utkarsh, v0.24: it flashed up on every start). A key that ran out: `appRenew()` tries `APP.googleQuiet` (nothing on
+  screen), and if that fails the cloud turns red and waits for a tap. `sync.quiet` / `sync.quietBad` remember how the quiet way went.
+- Widgets with a date (Habits, Two-tap day; app 1.1): `Look` in Widgets.kt keeps the day each widget shows, up to 14 days back, and returns to today after 5 minutes.
+  Every tap carries its own day. The page sends `habits.done` = { day: [ids] } for 15 days (`appHabitData`). Two-tap day has a one-row layout (w_day_small).
 - Speed: use `withCtIndex(fn)` around anything that asks for many days of ColorTracker, and don't call `ctStats` for all time on start-up.
 
 ## Gestures he asked to remove (don't bring them back)
@@ -243,5 +247,5 @@ Click handlers are registered as `actions.<name> = function (el, e) {...}` and t
 6. ~~Weekly review, countdowns, morning plan~~ (done: plan.js). Still: snooze swipe, Google Calendar events (read-only)
 7. ~~Journal~~ (done: Notes, v0.16). Maybe later: photos, hashtags, reminders, export
 8. Teams / shared lists (a list file shared through Drive)
-9. ~~Android app~~ (done: android/, v0.22). Next there: set ANDROID_KEY = true in js/app.js once Utkarsh has registered the app in his Google Cloud
-   project (steps in android/README.md), so sign-in renews without a browser page.
+9. ~~Android app~~ (done: android/, v0.22). Waiting on Utkarsh: register the app in his Google Cloud project (steps in android/README.md),
+   then sign-in renews by itself; no code change needed.
