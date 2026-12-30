@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/nav" android:layout_width="wrap_content" android:layout_height="34dp" android:gravity="center_vertical" android:orientation="horizontal">
+<ImageView android:id="@+id/prev" android:layout_width="36dp" android:layout_height="34dp" android:padding="8dp" android:src="@drawable/ic_prev" android:background="@drawable/act_off" android:contentDescription="Day before"/>
+<TextView android:id="@+id/date" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="80dp" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp" android:text="Wed 30 Dec" android:textColor="@color/ink" android:textSize="13sp" android:textStyle="bold" android:maxLines="1"/>
+<ImageView android:id="@+id/next" android:layout_width="36dp" android:layout_height="34dp" android:padding="8dp" android:src="@drawable/ic_next" android:background="@drawable/act_off" android:contentDescription="Day after"/>
+</LinearLayout>

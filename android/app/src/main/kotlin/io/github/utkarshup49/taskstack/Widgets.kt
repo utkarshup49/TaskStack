@@ -16,12 +16,16 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /*
  * Home-screen widgets: Two-tap day, Today's tasks, Year of days.
@@ -68,6 +72,58 @@ object Widgets {
     }
 }
 
+/*
+ * The ‹ Wed 30 Dec › in the corner of Two-tap day and Habits: go back up to two weeks without opening the app.
+ * Each widget remembers the day it is showing. Left alone for 5 minutes it goes back to today, so you never
+ * tick an old day by mistake the next time you look. Every button on the widget carries its own day, so what
+ * you see is always what you change.
+ */
+object Look {
+    private const val KEEP = 5 * 60000L
+    const val BACK = 14
+
+    fun day(c: Context, id: Int, today: String): String {
+        val o = Store.obj(c, "look").optJSONObject("$id") ?: return today
+        val d = o.optString("day")
+        val old = System.currentTimeMillis() - o.optLong("at")
+        return if (old !in 0..KEEP || d >= today || d < Store.addDays(today, -BACK)) today else d
+    }
+
+    private fun save(c: Context, id: Int, day: String?) {
+        val at = System.currentTimeMillis()
+        val all = Store.obj(c, "look")
+        if (day == null) all.remove("$id") else all.put("$id", JSONObject().put("day", day).put("at", at))
+        Store.prefs(c).edit().putString("look", all.toString()).commit()
+        if (day != null) Reminders.lookBack(c, at + KEEP + 1000)
+    }
+
+    /** An arrow (step -1 or 1) or the date itself (0 = back to today). */
+    fun step(c: Context, i: Intent, today: String) {
+        val id = i.getIntExtra("w", 0)
+        val step = i.getIntExtra("step", 0)
+        val to = if (step == 0) today else Store.addDays(day(c, id, today), step)
+        if (to >= Store.addDays(today, -BACK)) save(c, id, if (to >= today) null else to)
+    }
+
+    /** Something was ticked on an older day: stay there a while longer. */
+    fun touch(c: Context, id: Int, today: String) { val d = day(c, id, today); if (d != today) save(c, id, d) }
+
+    fun draw(c: Context, m: AppWidgetManager, id: Int, v: RemoteViews, k: Class<*>, day: String, today: String, back: Int = BACK) {
+        fun go(step: Int) = PendingIntent.getBroadcast(c, "look ${k.name} $id $step".hashCode(), Intent(c, k).setAction("look").putExtra("w", id).putExtra("step", step),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        v.setViewVisibility(R.id.nav, View.VISIBLE)
+        v.setTextViewText(R.id.date, SimpleDateFormat(if (narrow(m, id)) "d MMM" else "EEE d MMM", Locale.getDefault()).format(Date(Store.time(day))))
+        Widgets.textColour(c, v, R.id.date, if (day == today) R.color.ink else R.color.days)
+        v.setInt(R.id.prev, "setImageAlpha", if (day > Store.addDays(today, -back)) 255 else 70)
+        v.setInt(R.id.next, "setImageAlpha", if (day < today) 255 else 70)
+        v.setOnClickPendingIntent(R.id.prev, go(-1))
+        v.setOnClickPendingIntent(R.id.next, go(1))
+        v.setOnClickPendingIntent(R.id.date, go(0))
+    }
+
+    fun narrow(m: AppWidgetManager, id: Int, dp: Int = 290) = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 340) < dp
+}
+
 // ---------- Two-tap day ----------
 class DayWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = ids.forEach { draw(c, m, it) }
@@ -75,7 +131,9 @@ class DayWidget : AppWidgetProvider() {
 
     override fun onReceive(c: Context, i: Intent) {
         super.onReceive(c, i)
+        if (i.action == "look") { Look.step(c, i, Widgets.ratedDay()); Widgets.refresh(c); return }
         val day = i.getStringExtra("day") ?: return
+        Look.touch(c, i.getIntExtra("w", 0), Widgets.ratedDay())
         val w = Store.obj(c, "widget")
         val days = w.optJSONObject("days") ?: JSONObject().also { w.put("days", it) }
         val d = days.optJSONObject(day) ?: JSONObject().also { days.put(day, it) }
@@ -105,28 +163,35 @@ class DayWidget : AppWidgetProvider() {
         private val acts = intArrayOf(R.id.a0, R.id.a1, R.id.a2, R.id.a3, R.id.a4, R.id.a5, R.id.a6, R.id.a7, R.id.a8, R.id.a9)
 
         private fun tap(c: Context, action: String, day: String, key: String, fill: Intent.() -> Unit) =
-            PendingIntent.getBroadcast(c, (action + key).hashCode(), Intent(c, DayWidget::class.java).setAction(action).putExtra("day", day).apply(fill),
+            PendingIntent.getBroadcast(c, "$action $day $key".hashCode(), Intent(c, DayWidget::class.java).setAction(action).putExtra("day", day).apply(fill),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
         /** A face on the evening notification (Reminders.ask). */
         fun rate(c: Context, day: String, mood: Int): PendingIntent = tap(c, "mood", day, "ask$mood") { putExtra("m", mood).putExtra("asked", true) }
 
-        fun draw(c: Context, m: AppWidgetManager, id: Int) {
+        fun draw(c: Context, m: AppWidgetManager, id: Int) =
+            m.updateAppWidget(id, view(c, m, id, m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 120)))
+
+        fun view(c: Context, m: AppWidgetManager, id: Int, height: Int): RemoteViews {
             val w = Store.obj(c, "widget")
-            val day = Widgets.ratedDay()
+            val today = Widgets.ratedDay()
+            val day = Look.day(c, id, today)
             val d = w.optJSONObject("days")?.optJSONObject(day)
             val mood = d?.optInt("m") ?: 0
-            val v = RemoteViews(c.packageName, R.layout.w_day)
-            val height = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 120)
-            val late = day != Store.dayKey()
-            v.setTextViewText(R.id.title, if (mood == 0) (if (late) "How was yesterday?" else "How is today?") else if (height >= 100) "What did you do?" else "Saved")
+            val small = height < 100                    // one row on the home screen: just the faces
+            val v = RemoteViews(c.packageName, if (small) R.layout.w_day_small else R.layout.w_day)
+            val ask = if (day == Store.dayKey()) "How is today?" else if (Look.narrow(m, id, 325)) "How was it?" else if (day == Store.addDays(Store.dayKey(), -1)) "How was yesterday?" else "How was this day?"
+            Look.draw(c, m, id, v, DayWidget::class.java, day, today)
+            v.setTextViewText(R.id.title, if (mood == 0) ask else if (small) "Saved" else "What did you do?")
             v.setOnClickPendingIntent(R.id.title, Widgets.open(c, "day"))
             moods.forEachIndexed { i, view ->
+                if (height < 78) v.setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_SP, 16f)
                 v.setInt(view, "setBackgroundResource", if (mood == i + 1) colours[i] else R.drawable.mood_off)
-                v.setOnClickPendingIntent(view, tap(c, "mood", day, "${i + 1}") { putExtra("m", i + 1) })
+                v.setOnClickPendingIntent(view, tap(c, "mood", day, "$id ${i + 1}") { putExtra("m", i + 1).putExtra("w", id) })
             }
+            if (small) return v
             val list = (w.optJSONArray("acts") ?: JSONArray()).objects()
-            val rows = if (mood == 0 || height < 100 || list.isEmpty()) 0 else if (height < 150) 1 else 2
+            val rows = if (mood == 0 || list.isEmpty()) 0 else if (height < 150) 1 else 2
             v.setViewVisibility(R.id.acts, if (rows > 0) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.ar1, if (rows > 1) View.VISIBLE else View.GONE)
             val did = d?.optJSONArray("d")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
@@ -138,9 +203,9 @@ class DayWidget : AppWidgetProvider() {
                 v.setTextViewText(view, a.optString("i") + "\n" + a.optString("n"))
                 v.setInt(view, "setBackgroundResource", if (on) R.drawable.act_on else R.drawable.act_off)
                 Widgets.textColour(c, v, view, if (on) R.color.surface else R.color.ink)
-                v.setOnClickPendingIntent(view, tap(c, "act", day, a.optString("id")) { putExtra("id", a.optString("id")) })
+                v.setOnClickPendingIntent(view, tap(c, "act", day, "$id " + a.optString("id")) { putExtra("id", a.optString("id")).putExtra("w", id) })
             }
-            m.updateAppWidget(id, v)
+            return v
         }
     }
 }
