@@ -9,8 +9,12 @@
      delete), install tips, keyboard shortcuts, what's new
    ========================================================= */
 
-const APP_VERSION = '0.22';
+const APP_VERSION = '0.23';
 const WHATS_NEW = [
+  'Days and Notes are one now: Notes has a "Days" notebook in its own colour (it was called Journal). Write in either place, it is the same page.',
+  'Give a day a heading, write a line or two under it, and note what went good. All optional.',
+  'Days → Calendar: the month in your mood colours, a star on days with something good, and a list of the good things.',
+  'The boxes in Days grow while you write.',
   'Android app: TaskStack as a real app. It opens instantly, works offline and gets new features by itself. Set-up (sign-in, notifications, phone tracking, watch, widgets) is one screen: your picture → App set-up.',
   'Widgets: Now (tap what you\'re doing, it logs itself), Two-tap day, Today\'s tasks, Habits, and the Year of days.',
   'Reminders and the focus timer ring even when the app is closed, with Done, 10 min and 1 hour on the notification.',

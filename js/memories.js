@@ -5,7 +5,7 @@
    app's own data says something (tasks finished, time tracked).
    "Another" goes to the next one. It changes by itself every day.
    Kind on purpose: days rated Bad or Awful are never brought up here, and
-   the Journal text of a day you never rated isn't quoted.
+   the text of a day you never rated isn't quoted.
    ========================================================= */
 
 let memStep = 0;            // how many times "Another" was tapped
@@ -22,7 +22,7 @@ function memoryDays() {
   const words = [], numbers = [];
   const seen = {};
   function add(list, k) { if (k <= newest && !seen[k] && !low(k)) { seen[k] = true; list.push(k); } }
-  Object.keys(entries).forEach(function (k) { const e = entries[k]; if ((e.main || '').trim() || (e.did || []).length || (e.mood >= 3 && (e.note || '').trim())) add(words, k); });
+  Object.keys(entries).forEach(function (k) { const e = entries[k]; if ((e.main || '').trim() || (e.good || '').trim() || (e.did || []).length || (e.mood >= 3 && (e.note || '').trim())) add(words, k); });
   Object.keys(libDays).forEach(function (k) { add(words, k); });
   completedItems().forEach(function (x) { if (!x.t.example) add(numbers, dayKey(x.at)); });
   liveRanges().forEach(function (r) { add(numbers, dayKey(r.start)); });
@@ -57,6 +57,7 @@ function memoryCardHTML() {
   const note = e.mood >= 3 ? (e.note || '').trim() : '';
   return '<div class="card dy-mem"' + (e.mood ? ' style="--mc:var(--mood' + e.mood + ')"' : '') + '><div class="dy-memtop"><h3>' + memoryAgo(k) + '</h3><span class="small">' + esc(ctDate(keyToMs(k))) + '</span></div>' +
     ((e.main || '').trim() ? '<p class="dy-memmain">' + (e.mood ? MOODS[e.mood - 1] + ' ' : '') + esc(e.main) + '</p>' : e.mood ? '<p class="dy-memmain">' + MOODS[e.mood - 1] + ' ' + DAY_MOOD_NAMES[e.mood - 1] + ' day</p>' : '') +
+    (dyGoodLines(e).length ? '<p class="dy-memgood">🌟 ' + dyGoodLines(e).map(esc).join('<br>🌟 ') + '</p>' : '') +
     (did.length ? '<p class="dy-memdid">' + did.map(function (a) { return esc(a.icon + ' ' + a.name); }).join(' · ') + '</p>' : '') +
     (items.length ? '<p class="dy-memdid">' + items.map(function (x) { return libKind(x.kind).icon + ' ' + esc(x.title) + (x.rating ? ' ' + '★'.repeat(x.rating) : ''); }).join(' · ') + '</p>' : '') +
     (note ? '<p class="dy-memnote">' + esc(note.length > 180 ? note.slice(0, 178).trim() + '…' : note) + '</p>' : '') +

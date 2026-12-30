@@ -30,7 +30,7 @@ function ywCardsNow(year) {
   // Days
   const days = state.days.filter(function (d) { return !d.deleted && DAY_KEY_RE.test(d.id) && isKey(d.id); });
   const rated = days.filter(function (d) { return d.mood; });
-  days.forEach(function (d) { if (dyFilled(d) || (d.note || '').trim()) active[d.id] = true; });
+  days.forEach(function (d) { if (dyFilled(d)) active[d.id] = true; });
   if (rated.length >= 5) {
     const sums = ywMonths(function () { return [0, 0]; });
     rated.forEach(function (d) { const m = Number(d.id.slice(5, 7)) - 1; sums[m][0] += d.mood; sums[m][1]++; });
@@ -102,7 +102,7 @@ function ywCardsNow(year) {
   }
   // Notes
   const written = state.notes.filter(function (n) { return !n.deleted && n.day && isKey(n.day) && n.text.trim(); }).map(function (n) { return n.text; })
-    .concat(days.filter(function (d) { return (d.note || '').trim(); }).map(function (d) { return d.note; }));
+    .concat(days.filter(dayWritten).map(function (d) { return dayPlain(d.id); }));
   if (written.length >= 5) card('notes', '📔', 'var(--c-notes)', 'You wrote', ywPlural(written.join(' ').split(/\s+/).filter(Boolean).length, 'word', 'words'), 'On ' + ywPlural(written.length, 'page', 'pages') + '.', null, true);
   const n = Object.keys(active).length;
   if (n && cards.length) cards.unshift({ id: 'all', icon: '✨', color: 'var(--accent)', title: 'Your ' + year, big: ywPlural(n, 'day', 'days'), text: 'with something in TaskStack.', bars: ywMonths(function (i) { return Object.keys(active).filter(function (k) { return Number(k.slice(5, 7)) - 1 === i; }).length; }), own: false });

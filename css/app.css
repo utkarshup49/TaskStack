@@ -2142,9 +2142,22 @@ button.ct-day:hover { background: color-mix(in srgb, var(--accent) 8%, transpare
 .dy-act:active { transform: scale(0.97); }
 .dy-actedit { background: none; color: var(--muted); padding: 0 8px; }
 .dy-ed .text-input { flex: 0 0 auto; }
-.dy-main { height: 46px; }
-.dy-note { min-height: 96px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
-.dy-more { align-self: flex-start; }
+.growbox { width: 100%; resize: none; overflow: hidden; field-sizing: content; }
+/* one page to write on: heading, then the text, no boxes in boxes */
+.dy-write { display: flex; flex-direction: column; border-radius: 14px; background: color-mix(in srgb, var(--ink) 4%, transparent); padding: 10px 14px; border: 1.5px solid transparent; transition: border-color 0.15s ease; }
+.dy-write:focus-within { border-color: var(--accent); }
+.dy-write textarea, .dy-title, .dy-good textarea { border: none; outline: none; background: none; color: var(--ink); font: inherit; padding: 0; }
+.dy-title.growbox { font-family: var(--display); font-size: 20px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; min-height: 32px; padding: 2px 0; }
+.dy-note.growbox { font-size: 15.5px; line-height: 1.55; min-height: 80px; padding: 4px 0; }
+.dy-good { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: 14px; border: 1.5px solid transparent; background: color-mix(in srgb, var(--mood4) 13%, var(--surface)); }
+.dy-good:focus-within { border-color: var(--mood4); }
+.dy-good > span { font-size: 13.5px; font-weight: 600; }
+.dy-good textarea { font-size: 15.5px; line-height: 1.55; min-height: 26px; }
+.dy-title::placeholder, .dy-note::placeholder, .dy-good textarea::placeholder { color: var(--muted); opacity: 1; }
+.dy-title::placeholder { font-weight: 500; }
+.dy-tonotes { align-self: center; }
+.dy-goodread { list-style: none; margin: 6px 0 0; padding: 0; }
+.dy-goodread li::before { content: "🌟 "; }
 .dy-actlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .dy-actlist li, .dy-actadd { display: flex; gap: 6px; align-items: center; }
 .dy-ai.text-input { flex: 0 0 52px; width: 52px; text-align: center; padding: 0 4px; }
@@ -2324,3 +2337,45 @@ button.ct-day:hover { background: color-mix(in srgb, var(--accent) 8%, transpare
 .hauto .label, .hauto p { margin: 0; }
 .hauto select { flex: 0 0 46px; height: 46px; }
 .dy-act.maybe { border-style: dashed; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+
+/* ---------- Days → Calendar: what went good ---------- */
+.days-wrap.dy-calpage { max-width: 1000px; }
+.dyc-card { display: flex; flex-direction: column; gap: 12px; }
+.dyc-card .dy-yhead h2 { flex: 1; }
+.dyc-card h3 .small { font-weight: 400; margin-left: 4px; }
+.dyc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.dyc-wd { font-size: 11px; font-weight: 600; color: var(--muted); text-align: center; }
+.dyc { position: relative; min-width: 0; min-height: 48px; padding: 5px 6px; border: none; border-radius: 11px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); text-align: left; display: flex; flex-direction: column; gap: 2px; font: inherit; }
+.dyc.rated { background: color-mix(in srgb, var(--mc) 42%, var(--surface)); }
+.dyc.fut { opacity: 0.45; }
+.dyc.today { outline: 2px solid var(--ink); outline-offset: 1px; }
+.dyc b { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+.dyc i { position: absolute; right: 6px; bottom: 4px; font-style: normal; font-size: 14px; line-height: 1; }
+.dyc span { display: none; font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.dyc .quiet { opacity: 0.8; font-style: italic; }
+.dyc-list { list-style: none; margin: 0 -8px; padding: 0; }
+.dyc-list button { width: 100%; display: flex; gap: 12px; padding: 8px; border: none; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; }
+.dyc-list button:active { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.dyc-date { flex: 0 0 44px; height: 48px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.dyc-date.rated { background: color-mix(in srgb, var(--mc) 42%, var(--surface)); }
+.dyc-date small { font-size: 11px; }
+.dyc-date b { font-family: var(--mono); font-size: 16px; }
+.dyc-txt { flex: 1; min-width: 0; align-self: center; display: flex; flex-direction: column; gap: 2px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.dyc-txt b { font-size: 13px; font-weight: 600; color: var(--muted); }
+@media (min-width: 900px) {
+  .dyc { min-height: 104px; padding: 8px 10px; }
+  .dyc span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  .dyc i { top: 8px; bottom: auto; right: 9px; }
+}
+.dy-memgood { font-size: 15px; line-height: 1.5; }
+
+/* ---------- Notes: the Days notebook ---------- */
+.ndays-l { color: var(--c-days) !important; }
+.ndays-l span { font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.ndays-g { border-color: color-mix(in srgb, var(--c-days) 45%, var(--line)); background: color-mix(in srgb, var(--c-days) 7%, var(--surface)); }
+.ndaybox { gap: 10px; }
+.ndaybox + .nview.nmain { min-height: 44px; padding: 0; }
+.ndaybox ~ .ntext, .ndaybox + .nview { font-size: 15.5px; }
+.ndaybox ~ .ntext { padding-left: 0; }
+.ndaymood { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 40px; padding: 7px 12px; border: none; border-radius: 12px; text-align: left; color: var(--ink); font: inherit; font-size: 13.5px; background: color-mix(in srgb, var(--mc, var(--muted)) 24%, var(--surface)); }
+.ndaymood b { font-size: 14.5px; }
