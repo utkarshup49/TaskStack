@@ -168,24 +168,28 @@ class DayWidget : AppWidgetProvider() {
         /** A face on the evening notification (Reminders.ask). */
         fun rate(c: Context, day: String, mood: Int): PendingIntent = tap(c, "mood", day, "ask$mood") { putExtra("m", mood).putExtra("asked", true) }
 
-        fun draw(c: Context, m: AppWidgetManager, id: Int) {
+        fun draw(c: Context, m: AppWidgetManager, id: Int) =
+            m.updateAppWidget(id, view(c, m, id, m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 120)))
+
+        fun view(c: Context, m: AppWidgetManager, id: Int, height: Int): RemoteViews {
             val w = Store.obj(c, "widget")
             val today = Widgets.ratedDay()
             val day = Look.day(c, id, today)
             val d = w.optJSONObject("days")?.optJSONObject(day)
             val mood = d?.optInt("m") ?: 0
-            val v = RemoteViews(c.packageName, R.layout.w_day)
-            val height = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 120)
+            val small = height < 100                    // one row on the home screen: just the faces
+            val v = RemoteViews(c.packageName, if (small) R.layout.w_day_small else R.layout.w_day)
             val ask = if (day == Store.dayKey()) "How is today?" else if (Look.narrow(m, id)) "How was it?" else if (day == Store.addDays(Store.dayKey(), -1)) "How was yesterday?" else "How was this day?"
             Look.draw(c, m, id, v, DayWidget::class.java, day, today)
-            v.setTextViewText(R.id.title, if (mood == 0) ask else if (height >= 100) "What did you do?" else "Saved")
+            v.setTextViewText(R.id.title, if (mood == 0) ask else if (small) "Saved" else "What did you do?")
             v.setOnClickPendingIntent(R.id.title, Widgets.open(c, "day"))
             moods.forEachIndexed { i, view ->
                 v.setInt(view, "setBackgroundResource", if (mood == i + 1) colours[i] else R.drawable.mood_off)
                 v.setOnClickPendingIntent(view, tap(c, "mood", day, "$id ${i + 1}") { putExtra("m", i + 1).putExtra("w", id) })
             }
+            if (small) return v
             val list = (w.optJSONArray("acts") ?: JSONArray()).objects()
-            val rows = if (mood == 0 || height < 100 || list.isEmpty()) 0 else if (height < 150) 1 else 2
+            val rows = if (mood == 0 || list.isEmpty()) 0 else if (height < 150) 1 else 2
             v.setViewVisibility(R.id.acts, if (rows > 0) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.ar1, if (rows > 1) View.VISIBLE else View.GONE)
             val did = d?.optJSONArray("d")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
@@ -199,7 +203,7 @@ class DayWidget : AppWidgetProvider() {
                 Widgets.textColour(c, v, view, if (on) R.color.surface else R.color.ink)
                 v.setOnClickPendingIntent(view, tap(c, "act", day, "$id " + a.optString("id")) { putExtra("id", a.optString("id")).putExtra("w", id) })
             }
-            m.updateAppWidget(id, v)
+            return v
         }
     }
 }

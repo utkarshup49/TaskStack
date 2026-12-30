@@ -90,5 +90,9 @@ def quiet():
     shot('q1'); l = sh('logcat -d'); ok('Chrome never opens by itself', all(seen) and 'AuthTab' not in l and not re.search(r'START u0.*(chrome|accounts\.google)', l), seen); print('QUIET', ev("[syncStatus, sync.quiet, appQuietMode, appRenewAt > 0]"), [x[-200:] for x in l.splitlines() if 'without a page' in x][:2])
     sh('input keyevent 3'); time.sleep(1); start(); time.sleep(3); ok('nor when coming back', P in front(), front())
     bad = [x for x in sh('logcat -d').splitlines() if 'FATAL' in x or 'TaskStackPage' in x]; ok('no crashes', not bad, bad[:4])
-time.sleep(4); step('widgets', widgets); step('quiet', quiet)
+def sizes():
+    for night in ['no', 'yes']:
+        sh('cmd uimode night ' + night); time.sleep(2); sh('am start -W -n %s/.Sizes' % P); time.sleep(3); shot('z-' + night); sh('input keyevent 4')
+    sh('cmd uimode night no')
+time.sleep(4); step('widgets', widgets); step('sizes', sizes); step('quiet', quiet)
 print('FAILED:', [r for r in res if r.startswith('FAIL')] or 'none')
