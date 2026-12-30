@@ -1,0 +1,21 @@
+DAYS Wed 30 Dec Tue 29 Dec Mon 28 Dec
+PIN habits (831, 2253)
+PIN day (831, 2253)
+[('title', 'Habits · 0 of 6'), ('date', 'Wed 30 Dec'), ('nt0', 'Enough Sleep'), ('nt1', 'Protein Shake'), ('nt2', 'Workout'), ('nt3', 'Reading'), ('nt4', 'Journaling'), ('nt5', 'Days'), ('title', 'How was yesterday?'), ('date', 'Tue 29 Dec'), ('m1', '&#128542;'), ('m2', '&#128577;'), ('m3', '&#128528;'), ('m4', '&#128578;'), ('m5', '&#128516;'), ('', 'Phone'), ('', 'Messages'), ('', 'Chrome'), ('', 'TaskStack')]
+ok   both widgets show today
+ok   habits title
+ok   habits: yesterday
+ok   tick yesterday
+ok   untick yesterday
+two more Sun 27 Dec
+ok   date = back to today, today untouched
+ok   no future days
+ok   two-tap: two days ago, saved mood
+TITLE How was this day?
+ok   stops after 14 days
+ok   the app got it all
+ok   Chrome never opens by itself
+QUIET ['reconnect', '', 'silent', True] ["12-30 01:20:18.171  7843  7843 I TaskStack: Google sign-in without a page isn't available: 16: Cannot find a matching credential."]
+ok   nor when coming back
+ok   no crashes
+FAILED: none
