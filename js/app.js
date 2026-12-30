@@ -41,7 +41,7 @@ function appPush() {
   appKeep();
   if (appHas('now')) appSend('now', appNowData());
   if (appHas('askAt') && appLast.askAt !== state.settings.dayAsk) { appLast.askAt = state.settings.dayAsk; APP.askAt(state.settings.dayAsk); }
-  if (appHas('habits')) appSend('habits', { day: dayKey(), list: liveHabits().slice(0, 12).map(function (h) { return { id: h.id, n: h.name, c: h.color, on: isOn(h, dayKey()) }; }) });
+  if (appHas('habits')) appSend('habits', appHabitData());
 }
 function appSend(name, data) {
   const text = JSON.stringify(data);
@@ -66,7 +66,7 @@ function appReminders() {
 }
 function appWidgetData() {
   const today = midnight(now());
-  const from = dayKey(Math.min(new Date(new Date().getFullYear(), 0, 1).getTime(), addDays(today, -7)));
+  const from = dayKey(Math.min(new Date(new Date().getFullYear(), 0, 1).getTime(), addDays(today, -15)));
   const days = {};
   state.days.forEach(function (d) {
     if (d.deleted || d.id[0] === 'w' || d.id < from) return;
@@ -83,6 +83,15 @@ function appWidgetData() {
   }).sort(function (a, b) { return a.sort - b.sort; }).slice(0, 80);
   tasks.forEach(function (t) { delete t.sort; });
   return { days: days, acts: liveDayActs().slice(0, 10).map(function (a) { return { id: a.id, i: a.icon, n: a.name }; }), tasks: tasks };
+}
+// The Habits widget: today and the 14 days before it, so its arrows can go back. (list[].on is for app 1.0, which only knows today.)
+function appHabitData() {
+  const list = liveHabits().slice(0, 12), today = midnight(now()), done = {};
+  for (let i = 0; i <= 14; i++) {
+    const k = dayKey(addDays(today, -i));
+    done[k] = list.filter(function (h) { return isOn(h, k); }).map(function (h) { return h.id; });
+  }
+  return { day: dayKey(), list: list.map(function (h) { return { id: h.id, n: h.name, c: h.color, on: isOn(h, dayKey()) }; }), done: done };
 }
 // The Now widget: up to 12 activities (the ones you use most, in your own order) and what's running.
 function appNowData() {
