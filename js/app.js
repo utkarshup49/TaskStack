@@ -41,7 +41,7 @@ function appPush() {
   appKeep();
   if (appHas('now')) appSend('now', appNowData());
   if (appHas('askAt') && appLast.askAt !== state.settings.dayAsk) { appLast.askAt = state.settings.dayAsk; APP.askAt(state.settings.dayAsk); }
-  if (appHas('habits')) appSend('habits', { day: dayKey(), list: liveHabits().slice(0, 12).map(function (h) { return { id: h.id, n: h.name, c: h.color, on: isOn(h, dayKey()) }; }) });
+  if (appHas('habits')) appSend('habits', appHabitData());
 }
 function appSend(name, data) {
   const text = JSON.stringify(data);
@@ -66,7 +66,7 @@ function appReminders() {
 }
 function appWidgetData() {
   const today = midnight(now());
-  const from = dayKey(Math.min(new Date(new Date().getFullYear(), 0, 1).getTime(), addDays(today, -7)));
+  const from = dayKey(Math.min(new Date(new Date().getFullYear(), 0, 1).getTime(), addDays(today, -15)));
   const days = {};
   state.days.forEach(function (d) {
     if (d.deleted || d.id[0] === 'w' || d.id < from) return;
@@ -83,6 +83,15 @@ function appWidgetData() {
   }).sort(function (a, b) { return a.sort - b.sort; }).slice(0, 80);
   tasks.forEach(function (t) { delete t.sort; });
   return { days: days, acts: liveDayActs().slice(0, 10).map(function (a) { return { id: a.id, i: a.icon, n: a.name }; }), tasks: tasks };
+}
+// The Habits widget: today and the 14 days before it, so its arrows can go back. (list[].on is for app 1.0, which only knows today.)
+function appHabitData() {
+  const list = liveHabits().slice(0, 12), today = midnight(now()), done = {};
+  for (let i = 0; i <= 14; i++) {
+    const k = dayKey(addDays(today, -i));
+    done[k] = list.filter(function (h) { return isOn(h, k); }).map(function (h) { return h.id; });
+  }
+  return { day: dayKey(), list: list.map(function (h) { return { id: h.id, n: h.name, c: h.color, on: isOn(h, dayKey()) }; }), done: done };
 }
 // The Now widget: up to 12 activities (the ones you use most, in your own order) and what's running.
 function appNowData() {
@@ -155,17 +164,45 @@ function appLaunches() {
 }
 
 // ---------- Google sign-in ----------
-// ANDROID_KEY = the app is registered in the Google Cloud project (see android/README.md). Then the phone
-// itself hands out new keys, with no page and no hourly renewing. Until then the browser is used.
-const ANDROID_KEY = false;
+// Two ways to get a key (each one lasts an hour):
+// - the quiet way: Google Play services hands one out, nothing shows on screen. It works once the app is registered
+//   in the Google Cloud project (android/README.md). It is tried by itself, so it starts working the moment that's done.
+// - the browser way: a Google page. Only ever after a tap, never by itself (it flashed up each time the app opened).
+// sync.quiet = how the last quiet try went: 'ok' | 'ask' (needs a tap once) | ''. sync.quietBad = when a tap on it failed.
+let appQuietMode = '';          // what the quiet way was last asked for: 'silent' | 'tap'
+let appRenewAt = 0;
 function appSignIn(mode) {
   sync.authMode = mode;
   saveSync();
-  if (ANDROID_KEY) APP.googleQuiet(mode === 'new' ? '' : (sync.email || ''), mode !== 'silent');
+  if (mode === 'tap' && sync.quiet && now() - (sync.quietBad || 0) > DAY) appQuiet('tap');
   else appBrowserSignIn(mode);
 }
+function appQuiet(mode) { appQuietMode = mode; APP.googleQuiet(sync.email || '', mode === 'tap'); }
+// The key ran out: get a new one without showing anything, or else let the cloud button ask for a tap.
+function appRenew() {
+  const wait = now() - appRenewAt;
+  if (sync.quiet === 'ok' && wait < 5000) return;                     // already asked, the answer is on its way
+  if (wait < (sync.quiet === 'ok' ? MIN : AUTO_RENEW_GAP)) { setSyncStatus('reconnect'); return; }
+  appRenewAt = now();
+  appQuiet('silent');
+}
+function appQuietReply(p) {
+  const error = p.get('error');
+  if (!error) {
+    sync.quiet = 'ok';
+    sync.quietBad = 0;
+    appAnswered(p, true);
+  } else if (appQuietMode === 'tap') {
+    sync.quietBad = now();                       // use the browser for taps, for a day
+    saveSync();
+    if (error === 'unavailable') appBrowserSignIn('tap'); else setSyncStatus('reconnect');
+  } else {
+    sync.quiet = error === 'needs_tap' ? 'ask' : '';
+    saveSync();
+    setSyncStatus('reconnect');
+  }
+}
 function appBrowserSignIn(mode) {
-  if (mode === 'silent' && !appInfo.authTab) { setSyncStatus('reconnect'); return; }
   const nonce = (appInfo.authTab ? 'appt' : 'appc') + uid() + uid();       // index.html looks at the first letters
   sync.asked = appAsked().concat({ n: nonce, at: now() }).slice(-5);
   saveSync();
@@ -178,11 +215,7 @@ function appAsked() { return (sync.asked || []).filter(function (x) { return now
 let appAnswers = 0;             // how many real answers came in
 function appGoogleReply(query, native) {
   const p = new URLSearchParams(query);
-  if (native) {
-    if (p.get('error') === 'unavailable') appBrowserSignIn(sync.authMode || 'tap');
-    else appAnswered(p, true);
-    return;
-  }
+  if (native) { appQuietReply(p); return; }
   const id = p.get('state');
   if (!id) {
     // "The browser was closed." With many browsers Android says this even when the sign-in worked, just BEFORE it

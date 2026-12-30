@@ -43,6 +43,10 @@ object Store {
 
     fun dayKey(t: Long = System.currentTimeMillis()): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(t))
 
+    /** "2026-12-30" and -1 → "2026-12-29" */
+    fun addDays(day: String, n: Int): String = dayKey(midnight(time(day), n))
+    fun time(day: String): Long = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(day)!!.time
+
     fun midnight(t: Long = System.currentTimeMillis(), addDays: Int = 0): Long = Calendar.getInstance().run {
         timeInMillis = t
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)

@@ -102,20 +102,26 @@ class NowWidget : AppWidgetProvider() {
 }
 
 /*
- * Today's habits, one tap each. The page sends { day, list: [{ id, n: name, c: colour, on }] }.
- * After midnight everything shows as not done yet, until the page sends the new day.
+ * Habits, one tap each, for today or (with the arrows) one of the 14 days before it.
+ * The page sends { day, list: [{ id, n: name, c: colour, on }], done: { "2026-12-30": [habit ids] } }.
+ * A new day has nothing in "done" yet, so after midnight everything shows as not done by itself.
  */
 class HabitsWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = ids.forEach { draw(c, m, it) }
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = draw(c, m, id)
     override fun onReceive(c: Context, i: Intent) {
         super.onReceive(c, i)
+        if (i.action == "look") { if (hasPast(c) || i.getIntExtra("step", 0) >= 0) Look.step(c, i, Store.dayKey()); refresh(c); return }
         val id = i.getStringExtra("habit") ?: return
-        val s = today(c)
-        val h = s.getJSONArray("list").objects().firstOrNull { it.optString("id") == id } ?: return
-        h.put("on", !h.optBoolean("on"))
+        val day = i.getStringExtra("day") ?: return
+        val s = state(c)
+        val ids = done(s, day).toMutableList()
+        val on = !ids.remove(id)
+        if (on) ids.add(id)
+        s.getJSONObject("done").put(day, JSONArray(ids))
         Store.prefs(c).edit().putString("habits", s.toString()).commit()
-        Store.queue(c, JSONObject().put("type", "habit").put("id", id).put("day", s.getString("day")).put("on", h.getBoolean("on")))
+        Look.touch(c, i.getIntExtra("w", 0), Store.dayKey())
+        Store.queue(c, JSONObject().put("type", "habit").put("id", id).put("day", day).put("on", on))
         refresh(c)
     }
 
@@ -125,19 +131,30 @@ class HabitsWidget : AppWidgetProvider() {
             val m = AppWidgetManager.getInstance(c)
             m.getAppWidgetIds(android.content.ComponentName(c, HabitsWidget::class.java)).forEach { draw(c, m, it) }
         }
-        private fun today(c: Context): JSONObject {
+        /** Just updated from 1.0: until the app is opened once, only today is known. */
+        private fun hasPast(c: Context) = (Store.obj(c, "habits").optJSONObject("done")?.length() ?: 0) > 1
+        private fun state(c: Context): JSONObject {
             val s = Store.obj(c, "habits")
             if (!s.has("list")) s.put("list", JSONArray())
-            if (s.optString("day") != Store.dayKey()) { s.put("day", Store.dayKey()); s.getJSONArray("list").objects().forEach { it.put("on", false) } }
+            if (!s.has("done")) s.put("done", JSONObject().put(s.optString("day"), JSONArray(s.getJSONArray("list").objects().filter { it.optBoolean("on") }.map { it.optString("id") })))
             return s
         }
+        private fun done(s: JSONObject, day: String): List<String> = s.getJSONObject("done").optJSONArray(day)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+
         fun draw(c: Context, m: AppWidgetManager, id: Int) {
-            val list = today(c).getJSONArray("list").objects()
+            val s = state(c)
+            val today = Store.dayKey()
+            val day = Look.day(c, id, today)
+            val list = s.getJSONArray("list").objects()
+            val done = done(s, day)
+            val count = "${list.count { it.optString("id") in done }} of ${list.size}"
             val v = RemoteViews(c.packageName, R.layout.w_now)
-            v.setTextViewText(R.id.title, if (list.isEmpty()) "Add a habit in TaskStack" else "Habits · ${list.count { it.optBoolean("on") }} of ${list.size} today")
+            v.setTextViewText(R.id.title, if (list.isEmpty()) "Add a habit in TaskStack" else if (Look.narrow(m, id)) count else "Habits · $count")
             v.setOnClickPendingIntent(R.id.title, Widgets.open(c, "habits"))
-            NowWidget.grid(c, m, id, v, list, { it.optBoolean("on") }, { (if (it.optBoolean("on")) "✓ " else "") + it.optString("n") }, {
-                PendingIntent.getBroadcast(c, ("habit" + it.optString("id")).hashCode(), Intent(c, HabitsWidget::class.java).setAction("habit").putExtra("habit", it.optString("id")),
+            if (list.isNotEmpty()) Look.draw(c, m, id, v, HabitsWidget::class.java, day, today, if (hasPast(c)) Look.BACK else 0)
+            NowWidget.grid(c, m, id, v, list, { it.optString("id") in done }, { (if (it.optString("id") in done) "✓ " else "") + it.optString("n") }, {
+                val habit = it.optString("id")
+                PendingIntent.getBroadcast(c, "habit $id $day $habit".hashCode(), Intent(c, HabitsWidget::class.java).setAction("habit").putExtra("habit", habit).putExtra("day", day).putExtra("w", id),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             })
             m.updateAppWidget(id, v)

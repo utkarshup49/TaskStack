@@ -55,6 +55,8 @@ object Reminders {
         c.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, Store.midnight(addDays = 1) + 5000, alarm(c, "midnight"))
     }
 
+    fun lookBack(c: Context, at: Long) = c.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, at, alarm(c, "look"))
+
     @Synchronized
     fun fire(c: Context) {
         val now = System.currentTimeMillis()
@@ -219,6 +221,7 @@ class AlarmReceiver : BroadcastReceiver() {
             "remind" -> Reminders.fire(c)
             "timer" -> Reminders.timerDone(c)
             "ask" -> Reminders.ask(c)
+            "look" -> Widgets.refresh(c)          // a widget left on an older day goes back to today
             "midnight" -> { Reminders.schedule(c); Widgets.refresh(c) }
             "done", "snooze10", "snooze60" -> Reminders.pressed(c, a, JSONObject(i.getStringExtra("r") ?: "{}"))
         }

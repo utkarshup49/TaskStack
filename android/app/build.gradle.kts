@@ -28,8 +28,8 @@ android {
         applicationId = "io.github.utkarshup49.taskstack"
         minSdk = 29          // Android 10
         targetSdk = 35
-        versionCode = 2      // +1 for every APK you give out, or phones refuse to update
-        versionName = "1.0.1"
+        versionCode = 3      // +1 for every APK you give out, or phones refuse to update
+        versionName = "1.1"
     }
     buildFeatures { buildConfig = true }
 
